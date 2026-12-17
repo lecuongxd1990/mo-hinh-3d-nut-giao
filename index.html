@@ -1,0 +1,2589 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Mô hình 3D Xung đột Giao thông — Nút giao 4 nhánh A - B - C - D</title>
+  <meta name="description" content="Mô phỏng 3D tương tác xung đột giao thông nút giao A - B - C (UBND xã) - D: so sánh đảo tam giác sơn phân luồng, đảo vòng xuyến tròn O và đèn tín hiệu." />
+  <meta property="og:type" content="website" />
+  <meta property="og:locale" content="vi_VN" />
+  <meta property="og:title" content="Mô hình 3D Xung đột Giao thông — Nút giao A • B • C • D" />
+  <meta property="og:description" content="Bấm để xoay 3D 360° trực tiếp trên điện thoại và máy tính: phân tích 32 điểm xung đột, đảo tam giác sơn phân luồng và phương án vòng xuyến tròn O." />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #0b1120;
+      --card: #131c31;
+      --border: #26334d;
+      --card-border: #1e293b;
+      --foreground: #f8fafc;
+      --muted-foreground: #94a3b8;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #1e293b;
+      --secondary-foreground: #f1f5f9;
+      --link: #38bdf8;
+    }
+    html.light {
+      --background: #f1f5f9;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --card-border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #f1f5f9;
+      --secondary-foreground: #0f172a;
+      --link: #0284c7;
+    }
+    html, body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 14px;
+    }
+    #scene3d {
+      touch-action: none;
+      -webkit-touch-callout: none;
+      -webkit-user-select: none;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-3 sm:p-4 select-none">
+  <div class="max-w-7xl mx-auto space-y-3">
+    <!-- Header & Scenario Switcher -->
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 sm:p-4 flex flex-col gap-3">
+      <div class="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base sm:text-lg font-semibold tracking-tight">Mô hình 3D Xung đột Giao thông — Nút giao 4 nhánh A • B • C • D</h1>
+            <span class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] font-medium">4 nhánh 2 chiều • Có vạch kênh hóa Đảo tam giác</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+            Đảo tam giác sơn phân luồng (Vạch 4.2 QCVN 41) tách riêng làn rẽ phải kênh hóa <strong>D → A</strong> ở phía Tây-Nam, định hướng các luồng <strong>D ↔ B</strong>, <strong>C → A</strong>, <strong>A → D</strong> ôm sát mép ngoài đảo.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="btnToggleChannel" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--primary)] bg-[var(--primary)]/10 text-[var(--foreground)] font-medium transition cursor-pointer">
+            Vạch kênh hóa: Bật
+          </button>
+          <button id="btnToggleTheme" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+            Giao diện: Tối
+          </button>
+          <button id="btnToggleContext" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+            Bối cảnh: Bật
+          </button>
+          <button id="btnResetAll" class="text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer">
+            Đặt lại góc nhìn
+          </button>
+        </div>
+      </div>
+
+      <!-- 5 Traffic Organization Modes (all 2-way on all 4 branches) -->
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5" id="modeTabs">
+        <button data-mode="chan2way" class="mode-btn shrink-0 text-xs font-medium px-3 py-1.5 rounded-lg border transition cursor-pointer">
+          1. Kênh hóa Đảo tam giác (32 điểm)
+        </button>
+        <button data-mode="chanStopC" class="mode-btn shrink-0 text-xs font-medium px-3 py-1.5 rounded-lg border transition cursor-pointer">
+          2. Đảo tam giác + STOP nhánh C
+        </button>
+        <button data-mode="roundaboutOnly" class="mode-btn shrink-0 text-xs font-medium px-3 py-1.5 rounded-lg border transition cursor-pointer">
+          3. Chỉ có Đảo vòng xuyến tròn O (8 điểm — 0 cắt)
+        </button>
+        <button data-mode="roundabout" class="mode-btn shrink-0 text-xs font-medium px-3 py-1.5 rounded-lg border transition cursor-pointer">
+          4. Đảo tam giác + Vòng xuyến O (10 điểm)
+        </button>
+        <button data-mode="signal3" class="mode-btn shrink-0 text-xs font-medium px-3 py-1.5 rounded-lg border transition cursor-pointer">
+          5. Đảo tam giác + Đèn 3 pha
+        </button>
+      </div>
+    </div>
+
+    <!-- Live Conflict Metrics & Type Toggles -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 sm:p-3 flex flex-col justify-between">
+        <div class="text-xs text-[var(--muted-foreground)] font-medium">Tổng điểm xung đột</div>
+        <div class="flex items-baseline gap-1.5 mt-1">
+          <span id="statTotal" class="text-xl sm:text-2xl font-bold tabular-nums">32</span>
+          <span id="statTotalSub" class="text-xs text-[var(--muted-foreground)]">điểm trên nút</span>
+        </div>
+      </div>
+
+      <button id="filterCrossing" data-type="crossing" class="type-filter text-left bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 sm:p-3 transition cursor-pointer hover:opacity-95">
+        <div class="flex items-center justify-between gap-1">
+          <span class="flex items-center gap-1.5 text-xs font-semibold">
+            <span class="inline-block w-2.5 h-2.5 rounded-sm bg-red-500"></span>
+            Giao cắt (Cắt dòng)
+          </span>
+          <span id="badgeCrossing" class="text-xs px-1.5 py-0.5 rounded bg-red-500/15 text-red-500 font-medium">Bật</span>
+        </div>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="statCrossing" class="text-xl sm:text-2xl font-bold tabular-nums text-red-500">16</span>
+          <span class="text-xs text-[var(--muted-foreground)]">Nguy hiểm cao</span>
+        </div>
+      </button>
+
+      <button id="filterMerging" data-type="merging" class="type-filter text-left bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 sm:p-3 transition cursor-pointer hover:opacity-95">
+        <div class="flex items-center justify-between gap-1">
+          <span class="flex items-center gap-1.5 text-xs font-semibold">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-orange-500"></span>
+            Nhập dòng
+          </span>
+          <span id="badgeMerging" class="text-xs px-1.5 py-0.5 rounded bg-orange-500/15 text-orange-500 font-medium">Bật</span>
+        </div>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="statMerging" class="text-xl sm:text-2xl font-bold tabular-nums text-orange-500">8</span>
+          <span class="text-xs text-[var(--muted-foreground)]">Nguy hiểm TB</span>
+        </div>
+      </button>
+
+      <button id="filterDiverging" data-type="diverging" class="type-filter text-left bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 sm:p-3 transition cursor-pointer hover:opacity-95">
+        <div class="flex items-center justify-between gap-1">
+          <span class="flex items-center gap-1.5 text-xs font-semibold">
+            <span class="inline-block w-2.5 h-2.5 rounded-sm bg-yellow-500"></span>
+            Tách dòng
+          </span>
+          <span id="badgeDiverging" class="text-xs px-1.5 py-0.5 rounded bg-yellow-500/15 text-yellow-500 font-medium">Bật</span>
+        </div>
+        <div class="flex items-baseline justify-between mt-1">
+          <span id="statDiverging" class="text-xl sm:text-2xl font-bold tabular-nums text-yellow-500">8</span>
+          <span class="text-xs text-[var(--muted-foreground)]">Nguy hiểm thấp</span>
+        </div>
+      </button>
+    </div>
+
+    <!-- Main 3D Viewport + Inspector Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <!-- Left/Center: 3D Simulation Canvas -->
+      <div class="lg:col-span-8 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden flex flex-col">
+        <!-- Controls Toolbar -->
+        <div class="px-3 py-2 border-b border-[var(--card-border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[var(--muted-foreground)]">Lọc luồng:</span>
+            <select id="selBranchFilter" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-1 text-xs cursor-pointer">
+              <option value="all">Cả 4 nhánh A, B, C, D (12 luồng)</option>
+              <option value="A">Từ nhánh A đi B, C, D</option>
+              <option value="B">Từ nhánh B đi A, C, D</option>
+              <option value="C">Từ nhánh C (UBND) đi A, B, D</option>
+              <option value="D">Từ nhánh D đi A, B, C</option>
+            </select>
+            <select id="selMoveFilter" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-1 text-xs cursor-pointer">
+              <option value="all">Mọi hướng chuyển động</option>
+              <option value="T">Luồng xuyên nút (A↔C, D↔B)</option>
+              <option value="L">Luồng rẽ/cắt trái (B→A, A→D, D→C, C→B)</option>
+              <option value="R">Luồng rẽ phải (gồm D→A qua đảo)</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1">
+            <button data-cam="iso" class="cam-btn px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">3D Phối cảnh</button>
+            <button data-cam="flycam" class="cam-btn px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">Góc Flycam 2D</button>
+            <button data-cam="island" class="cam-btn px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">Cận cảnh Đảo</button>
+            <button id="btnAutoRotate" class="px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">Tự xoay</button>
+            <button id="btnPlayPause" class="px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer font-medium">Tạm dừng xe</button>
+          </div>
+        </div>
+
+        <!-- Signal Phase Banner (visible in signal3 mode) -->
+        <div id="phaseBanner" class="hidden px-3 py-2 border-b border-[var(--card-border)] bg-[var(--secondary)]/40 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+            <span id="phaseTitle" class="font-semibold">Pha 1/3</span>
+            <span id="phaseDesc" class="text-[var(--muted-foreground)]"></span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btnAutoPhase" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] cursor-pointer">Tự chuyển pha: Bật</button>
+            <button id="btnNextPhase" class="px-2.5 py-0.5 rounded border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">Pha kế →</button>
+          </div>
+        </div>
+
+        <!-- 3D Canvas -->
+        <div class="relative w-full h-[390px] sm:h-[480px] lg:h-[530px]">
+          <canvas id="scene3d" class="w-full h-full block cursor-grab active:cursor-grabbing touch-none"></canvas>
+
+          <!-- Legend Overlay -->
+          <div class="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div class="bg-[var(--card)]/90 backdrop-blur-sm border border-[var(--border)] rounded-lg px-2.5 py-1.5 flex flex-wrap items-center gap-3 text-xs">
+              <span class="flex items-center gap-1.5">
+                <span class="inline-block w-3 h-1 rounded bg-sky-400"></span>Xuyên nút (A↔C, D↔B)
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span class="inline-block w-3 h-1 rounded bg-purple-400"></span>Cắt trái (gồm B→A)
+              </span>
+              <span class="flex items-center gap-1.5">
+                <span class="inline-block w-3 h-1 rounded bg-emerald-400"></span>Rẽ phải (D→A qua đảo)
+              </span>
+            </div>
+            <div class="bg-[var(--card)]/90 backdrop-blur-sm border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--muted-foreground)] hidden sm:block">
+              Kéo: Xoay 3D • Cuộn: Thu phóng • Nhấp cột xung đột để xem chi tiết
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Conflict Inspector & Site-Specific Engineering Diagnosis -->
+      <div class="lg:col-span-4 flex flex-col gap-3">
+        <!-- Active Conflict Point Detail -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Chi tiết điểm xung đột</span>
+            <button id="btnClearSelection" class="hidden text-xs text-[var(--link)] hover:underline cursor-pointer">Bỏ chọn</button>
+          </div>
+
+          <div id="inspectorBody" class="space-y-2.5"></div>
+
+          <!-- Site-Specific Hotspots -->
+          <div class="pt-2 border-t border-[var(--card-border)] space-y-1.5">
+            <div class="text-xs text-[var(--muted-foreground)]">Soi nhanh các cụm luồng & đảo kênh hóa:</div>
+            <div class="flex flex-wrap gap-1.5">
+              <button data-spot="DA_island" class="spot-btn text-xs px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">
+                Đảo tam giác & Làn D → A
+              </button>
+              <button data-spot="BA_cuts" class="spot-btn text-xs px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">
+                Luồng B → A cắt 4 luồng (4)
+              </button>
+              <button data-spot="C_branch" class="spot-btn text-xs px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">
+                Xung đột nhánh C - UBND
+              </button>
+              <button data-spot="CD_acute" class="spot-btn text-xs px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--secondary)] cursor-pointer">
+                Góc nhọn 49° C ↔ D
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Engineering Diagnosis & Comparison Table -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5 space-y-2.5 flex-1">
+          <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Vai trò Đảo tam giác & So sánh phương án</div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs border-collapse">
+              <thead>
+                <tr class="border-b border-[var(--card-border)] text-[var(--muted-foreground)]">
+                  <th class="text-left py-1.5 font-medium">Phương án (4 nhánh 2 chiều)</th>
+                  <th class="text-center py-1.5 font-medium text-red-500">Cắt</th>
+                  <th class="text-center py-1.5 font-medium text-orange-500">Nhập</th>
+                  <th class="text-center py-1.5 font-medium text-yellow-500">Tách</th>
+                  <th class="text-right py-1.5 font-medium">Tổng</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[var(--card-border)]" id="compareTableBody">
+                <tr data-switch="chan2way" class="hover:bg-[var(--secondary)]/60 cursor-pointer transition">
+                  <td class="py-1.5 font-medium">1. Đảo tam giác sơn (Tự do)</td>
+                  <td class="text-center tabular-nums font-semibold text-red-500">16</td>
+                  <td class="text-center tabular-nums text-orange-500">8</td>
+                  <td class="text-center tabular-nums text-yellow-500">8</td>
+                  <td class="text-right tabular-nums font-bold">32</td>
+                </tr>
+                <tr data-switch="chanStopC" class="hover:bg-[var(--secondary)]/60 cursor-pointer transition">
+                  <td class="py-1.5 font-medium">2. Đảo tam giác + STOP C</td>
+                  <td class="text-center tabular-nums font-semibold text-red-500">16*</td>
+                  <td class="text-center tabular-nums text-orange-500">8</td>
+                  <td class="text-center tabular-nums text-yellow-500">8</td>
+                  <td class="text-right tabular-nums font-bold">32*</td>
+                </tr>
+                <tr data-switch="roundaboutOnly" class="hover:bg-[var(--secondary)]/60 cursor-pointer transition">
+                  <td class="py-1.5 font-medium">3. Chỉ có Vòng xuyến tròn O</td>
+                  <td class="text-center tabular-nums font-semibold text-emerald-500">0</td>
+                  <td class="text-center tabular-nums text-orange-500">4</td>
+                  <td class="text-center tabular-nums text-yellow-500">4</td>
+                  <td class="text-right tabular-nums font-bold">8</td>
+                </tr>
+                <tr data-switch="roundabout" class="hover:bg-[var(--secondary)]/60 cursor-pointer transition">
+                  <td class="py-1.5 font-medium">4. Đảo tam giác + Vòng xuyến O</td>
+                  <td class="text-center tabular-nums font-semibold text-emerald-500">0</td>
+                  <td class="text-center tabular-nums text-orange-500">5</td>
+                  <td class="text-center tabular-nums text-yellow-500">5</td>
+                  <td class="text-right tabular-nums font-bold">10</td>
+                </tr>
+                <tr data-switch="signal3" class="hover:bg-[var(--secondary)]/60 cursor-pointer transition">
+                  <td class="py-1.5 font-medium">5. Đảo tam giác + Đèn 3 pha</td>
+                  <td class="text-center tabular-nums font-semibold text-amber-500">0–2</td>
+                  <td class="text-center tabular-nums text-orange-500">1–2</td>
+                  <td class="text-center tabular-nums text-yellow-500">2–4</td>
+                  <td class="text-right tabular-nums font-bold">3–7</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="text-xs text-[var(--muted-foreground)] leading-relaxed space-y-1 pt-1">
+            <p>
+              <strong class="text-[var(--foreground)]">Tác dụng của Đảo tam giác sơn phân luồng (Vạch 4.2):</strong>
+            </p>
+            <p>
+              • Khoảng vạt góc Tây-Nam giữa nhánh <strong>D</strong> và nhánh <strong>A</strong> quá rộng; đảo tam giác sơn vạch chéo tạo rãnh kênh hóa riêng cho xe rẽ phải <strong>D → A</strong>, ngăn xe cắt chéo tùy tiện qua mặt nhựa và dẫn hướng các luồng <strong>D → B, C → A, A → D</strong> đi đúng quỹ đạo sát mép đảo.
+            </p>
+            <p>
+              • Bạn có thể bấm nút <strong>"Vạch kênh hóa: Bật/Ẩn"</strong> ở góc trên để so sánh trực tiếp quỹ đạo xe khi có đảo sơn và khi chưa sơn đảo.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // ==================== REAL-WORLD SKEWED GEOMETRY (FROM DRONE PHOTO) ====================
+      // Coordinate frame (meters): +X = East (Right on photo), +Z = South (Down on photo), +Y = Elevation Up.
+      const NEAR = 1.2;
+      const DEG = Math.PI / 180;
+
+      const LEGS = {
+        A: {
+          id: 'A',
+          name: 'Nhánh A (Trục chính 7,5m - Phía Nam)',
+          short: 'Nhánh A',
+          badge: 'A (7,5m)',
+          origin: [-0.6, 1.0],
+          deg: 104,
+          width: 7.5,
+          d: 1.85,
+          ext: 30.5,
+          stopR: 15.6
+        },
+        B: {
+          id: 'B',
+          name: 'Nhánh B (Trục chính 7,5m - Đông Bắc)',
+          short: 'Nhánh B',
+          badge: 'B (7,5m)',
+          origin: [1.0, 0.4],
+          deg: -23,
+          width: 7.5,
+          d: 1.85,
+          ext: 32.0,
+          stopR: 15.0
+        },
+        C: {
+          id: 'C',
+          name: 'Nhánh C (Đường lên UBND xã - Nhánh phụ)',
+          short: 'Nhánh C (UBND)',
+          badge: 'C (UBND xã)',
+          origin: [0.5, -0.8],
+          deg: -111,
+          width: 6.2,
+          d: 1.55,
+          ext: 22.5,
+          stopR: 12.6
+        },
+        D: {
+          id: 'D',
+          name: 'Nhánh D (Nhánh rẽ chính - Tây Bắc)',
+          short: 'Nhánh D',
+          badge: 'D (7,5m)',
+          origin: [-0.8, -0.3],
+          deg: -160,
+          width: 7.5,
+          d: 1.85,
+          ext: 32.0,
+          // Stop bar on D sits right beside the NE shoulder of the painted triangular island (downstream of D->A slip split!)
+          stopR: 14.6
+        }
+      };
+
+      const LEG_KEYS = ['A', 'B', 'C', 'D'];
+      for (const k of LEG_KEYS) {
+        const L = LEGS[k];
+        const rad = L.deg * DEG;
+        L.u = [Math.cos(rad), Math.sin(rad)];
+        L.uIn = [-L.u[0], -L.u[1]];
+        L.nIn = [L.u[1], -L.u[0]];
+      }
+
+      function legPt(legKey, r, lat = 0) {
+        const L = LEGS[legKey];
+        return [
+          L.origin[0] + L.u[0] * r + L.nIn[0] * lat,
+          L.origin[1] + L.u[1] * r + L.nIn[1] * lat
+        ];
+      }
+
+      function quadBezier2D(p0, p1, p2, t) {
+        const u = 1 - t;
+        return [
+          u * u * p0[0] + 2 * u * t * p1[0] + t * t * p2[0],
+          u * u * p0[1] + 2 * u * t * p1[1] + t * t * p2[1]
+        ];
+      }
+
+      function cubicBezier2D(p0, p1, p2, p3, t) {
+        const u = 1 - t;
+        const b0 = u * u * u, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t;
+        return [
+          b0 * p0[0] + b1 * p1[0] + b2 * p2[0] + b3 * p3[0],
+          b0 * p0[1] + b1 * p1[1] + b2 * p2[1] + b3 * p3[1]
+        ];
+      }
+
+      // ==================== QCVN 41 PAINTED TRIANGULAR CHANNELIZING ISLAND GEOMETRY ====================
+      // Exact curved-sided rounded-nose triangular island in the D - A - O throat:
+      // - NE edge hugs D -> B / D -> C inbound lane
+      // - East edge hugs C -> A / B -> A / A -> D throat
+      // - SW concave edge hugs the channelized D -> A right-turn slip lane
+      const ISLAND_VW = [-13.8, -1.80]; // West nose (split on Road D)
+      const ISLAND_VE = [-5.80, 1.05];  // East apex (facing center O)
+      const ISLAND_VS = [-6.65, 10.10]; // South nose (merge on Road A)
+
+      const ISLAND_POLY = (() => {
+        const e1 = [], e2 = [], e3 = [];
+        for (let i = 2; i <= 22; i++) e1.push(quadBezier2D(ISLAND_VW, [-9.85, -0.45], ISLAND_VE, i / 24));
+        for (let i = 2; i <= 22; i++) e2.push(quadBezier2D(ISLAND_VE, [-5.72, 5.40], ISLAND_VS, i / 24));
+        for (let i = 2; i <= 22; i++) e3.push(quadBezier2D(ISLAND_VS, [-8.80, 3.60], ISLAND_VW, i / 24));
+
+        const poly = [...e1];
+        for (let i = 1; i <= 5; i++) poly.push(quadBezier2D(e1[e1.length - 1], ISLAND_VE, e2[0], i / 6));
+        poly.push(...e2);
+        for (let i = 1; i <= 5; i++) poly.push(quadBezier2D(e2[e2.length - 1], ISLAND_VS, e3[0], i / 6));
+        poly.push(...e3);
+        for (let i = 1; i <= 5; i++) poly.push(quadBezier2D(e3[e3.length - 1], ISLAND_VW, e1[0], i / 6));
+        return poly;
+      })();
+
+      // Sutherland-Hodgman 2D half-plane polygon clipper for exact flush diagonal zebra bars inside ISLAND_POLY
+      function clipPolyHalfPlane(poly, nx, nz, c, keepGeq) {
+        const out = [];
+        const n = poly.length;
+        if (!n) return out;
+        for (let i = 0; i < n; i++) {
+          const A = poly[i], B = poly[(i + 1) % n];
+          const vA = A[0] * nx + A[1] * nz - c;
+          const vB = B[0] * nx + B[1] * nz - c;
+          const inA = keepGeq ? vA >= 0 : vA <= 0;
+          const inB = keepGeq ? vB >= 0 : vB <= 0;
+          if (inA && inB) {
+            out.push(B);
+          } else if (inA && !inB) {
+            const t = vA / (vA - vB || 1e-9);
+            out.push([A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])]);
+          } else if (!inA && inB) {
+            const t = vA / (vA - vB || 1e-9);
+            out.push([A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])]);
+            out.push(B);
+          }
+        }
+        return out;
+      }
+
+      // Precompute clipped white diagonal zebra hatch polygons inside ISLAND_POLY (slanted top-left to bottom-right matching photo)
+      const ISLAND_ZEBRA_BARS = (() => {
+        // Inset slightly toward centroid (-8.4, 3.1) so bars sit cleanly inside the solid white border line
+        const cx = -8.4, cz = 3.1;
+        const insetPoly = ISLAND_POLY.map(p => {
+          const dx = p[0] - cx, dz = p[1] - cz;
+          const l = Math.hypot(dx, dz) || 1;
+          const scale = Math.max(0.7, (l - 0.16) / l);
+          return [cx + dx * scale, cz + dz * scale];
+        });
+
+        const nx = 0.88, nz = -0.48;
+        let cMin = Infinity, cMax = -Infinity;
+        for (const p of insetPoly) {
+          const v = p[0] * nx + p[1] * nz;
+          if (v < cMin) cMin = v;
+          if (v > cMax) cMax = v;
+        }
+        const bars = [];
+        for (let c = cMin + 0.45; c < cMax - 0.25; c += 0.98) {
+          let slab = clipPolyHalfPlane(insetPoly, nx, nz, c, true);
+          slab = clipPolyHalfPlane(slab, nx, nz, c + 0.40, false);
+          if (slab.length >= 3) bars.push(slab);
+        }
+        return bars;
+      })();
+
+      // Small NW corner painted gore nose at the 49° acute C -> D corner
+      const NW_GORE_POLY = (() => {
+        const pA = legPt('C', 13.5, LEGS.C.width * 0.5 - 0.15);
+        const pB = [-6.4, -8.35];
+        const pC = legPt('D', 15.2, -LEGS.D.width * 0.5 + 0.15);
+        const pts = [];
+        for (let i = 0; i <= 10; i++) pts.push(quadBezier2D(pA, pB, pC, i / 10));
+        for (let i = 10; i >= 0; i--) pts.push(quadBezier2D(pA, [-5.75, -8.05], pC, i / 10));
+        return pts;
+      })();
+
+      // ==================== THEME PALETTE ====================
+      let lightMode = false;
+      let palette = {};
+
+      function detectLightTheme() {
+        const root = document.documentElement;
+        if (root.classList.contains('light')) return true;
+        if (root.classList.contains('dark')) return false;
+        const bg = getComputedStyle(root).getPropertyValue('--background').trim();
+        if (bg.startsWith('#')) {
+          const h = bg.slice(1);
+          const r = parseInt(h.length === 3 ? h[0] + h[0] : h.slice(0, 2), 16);
+          const g = parseInt(h.length === 3 ? h[1] + h[1] : h.slice(2, 4), 16);
+          const b = parseInt(h.length === 3 ? h[2] + h[2] : h.slice(4, 6), 16);
+          return (0.299 * r + 0.587 * g + 0.114 * b) > 145;
+        }
+        const nums = bg.match(/\d+/g);
+        if (nums && nums.length >= 3) {
+          return (0.299 * +nums[0] + 0.587 * +nums[1] + 0.114 * +nums[2]) > 145;
+        }
+        return false;
+      }
+
+      function updatePalette() {
+        lightMode = detectLightTheme();
+        palette = lightMode ? {
+          skyTop: '#f1f5f9',
+          skyBottom: '#e2e8f0',
+          grid: 'rgba(100, 116, 139, 0.14)',
+          ground: '#dfe7ef',
+          parkGrass: '#4ade80',
+          ubndLot: '#64748b',
+          asphalt: '#334155',
+          islandFill: 'rgba(15, 23, 42, 0.34)',
+          centerLine: '#facc15',
+          whiteMark: 'rgba(248, 250, 252, 0.94)',
+          guideDash: 'rgba(248, 250, 252, 0.55)',
+          labelBg: 'rgba(255, 255, 255, 0.94)',
+          labelText: '#0f172a',
+          labelBorder: 'rgba(100, 116, 139, 0.4)',
+          ghostBeacon: 'rgba(148, 163, 184, 0.30)'
+        } : {
+          skyTop: '#0a101d',
+          skyBottom: '#131d33',
+          grid: 'rgba(148, 163, 184, 0.09)',
+          ground: '#0f172a',
+          parkGrass: '#1f6f4a',
+          ubndLot: '#283548',
+          asphalt: '#1e2636',
+          islandFill: 'rgba(15, 23, 42, 0.50)',
+          centerLine: '#eab308',
+          whiteMark: 'rgba(248, 250, 252, 0.92)',
+          guideDash: 'rgba(226, 232, 240, 0.45)',
+          labelBg: 'rgba(15, 23, 42, 0.92)',
+          labelText: '#f8fafc',
+          labelBorder: 'rgba(148, 163, 184, 0.35)',
+          ghostBeacon: 'rgba(148, 163, 184, 0.22)'
+        };
+      }
+      updatePalette();
+      window.addEventListener('themechange', updatePalette);
+
+      // ==================== 12 TWO-WAY TRAFFIC STREAM DEFINITIONS ====================
+      // Note: D_A has lat0=2.45, lat3=2.45 so it steers smoothly into the SW channelized slip lane
+      // AROUND the outside of ISLAND_POLY (verified 2.64m centerline / 1.88m car-body clearance!).
+      const STREAM_SPECS = [
+        // From A (South main 7.5m)
+        { id: 'A_B', from: 'A', to: 'B', move: 'R', rDiv: 13.8, rMrg: 13.5, h0: 7.4, h3: 7.4, lat0: 0, lat3: 0, desc: 'A → B (Rẽ phải theo trục chính)' },
+        { id: 'A_C', from: 'A', to: 'C', move: 'T', rDiv: 9.8,  rMrg: 9.5,  h0: 6.8, h3: 6.8, lat0: 0, lat3: 0, desc: 'A → C (Đi thẳng lên UBND xã)' },
+        { id: 'A_D', from: 'A', to: 'D', move: 'L', rDiv: 9.8,  rMrg: 11.0, h0: 5.0, h3: 5.2, lat0: 0, lat3: 0, desc: 'A → D (Rẽ trái ôm sát mép Đông đảo)' },
+
+        // From B (ENE main 7.5m)
+        { id: 'B_C', from: 'B', to: 'C', move: 'R', rDiv: 13.5, rMrg: 12.6, h0: 6.8, h3: 6.5, lat0: 0, lat3: 0, desc: 'B → C (Rẽ phải lên UBND xã)' },
+        { id: 'B_D', from: 'B', to: 'D', move: 'T', rDiv: 10.0, rMrg: 11.0, h0: 7.2, h3: 7.2, lat0: 0, lat3: 0, desc: 'B → D (Đi thẳng sang nhánh D)' },
+        { id: 'B_A', from: 'B', to: 'A', move: 'L', rDiv: 10.0, rMrg: 9.8,  h0: 5.4, h3: 5.4, lat0: 0, lat3: 0, desc: 'B → A (Trục chính uốn trái về A)' },
+
+        // From C (NNW minor 6.2m - UBND xã)
+        { id: 'C_D', from: 'C', to: 'D', move: 'R', rDiv: 12.6, rMrg: 14.5, h0: 4.1, h3: 4.4, lat0: 0, lat3: 0, desc: 'C → D (Rẽ phải góc nhọn 49°)' },
+        { id: 'C_A', from: 'C', to: 'A', move: 'T', rDiv: 9.5,  rMrg: 9.8,  h0: 6.6, h3: 6.6, lat0: 0, lat3: 0, desc: 'C → A (Đi thẳng qua mép Đông đảo)' },
+        { id: 'C_B', from: 'C', to: 'B', move: 'L', rDiv: 9.5,  rMrg: 10.0, h0: 3.8, h3: 4.2, lat0: 0, lat3: 0, desc: 'C → B (Rẽ trái từ UBND ra B)' },
+
+        // From D (WNW main branch 7.5m)
+        {
+          id: 'D_A', from: 'D', to: 'A', move: 'R',
+          rDiv: 20.6, rMrg: 20.2, h0: 7.6, h3: 7.6, lat0: 2.45, lat3: 2.45,
+          // Unchannelized fallback ONLY used when user explicitly toggles "Vạch kênh hóa: Ẩn" to compare!
+          unchan: { rDiv: 16.0, rMrg: 16.0, h0: 8.8, h3: 8.8, lat0: 0, lat3: 0 },
+          desc: 'D → A (Rẽ phải qua làn kênh hóa đảo tam giác)'
+        },
+        { id: 'D_B', from: 'D', to: 'B', move: 'T', rDiv: 11.0, rMrg: 10.0, h0: 7.6, h3: 7.6, lat0: 0, lat3: 0, desc: 'D → B (Đi thẳng dọc mép Đông-Bắc đảo)' },
+        { id: 'D_C', from: 'D', to: 'C', move: 'L', rDiv: 11.0, rMrg: 9.5,  h0: 4.4, h3: 4.3, lat0: 0, lat3: 0, desc: 'D → C (Rẽ trái góc gắt lên UBND)' }
+      ];
+
+      const STREAM_COLORS = {
+        T: '#38bdf8',
+        L: '#c084fc',
+        R: '#34d399'
+      };
+
+      function buildCurveFromParams(from, to, rDiv, rMrg, h0, h3, lat0 = 0, lat3 = 0) {
+        const L0 = LEGS[from], L1 = LEGS[to];
+        const pts = [];
+        const N1 = 12;
+        for (let i = 0; i <= N1; i++) {
+          const r = L0.ext - ((L0.ext - rDiv) * i) / N1;
+          pts.push(legPt(from, r, L0.d));
+        }
+        const curveStartIdx = pts.length - 1;
+
+        const p0 = legPt(from, rDiv, L0.d);
+        const p3 = legPt(to, rMrg, -L1.d);
+        const p1 = [
+          p0[0] + L0.uIn[0] * h0 + L0.nIn[0] * lat0,
+          p0[1] + L0.uIn[1] * h0 + L0.nIn[1] * lat0
+        ];
+        const p2 = [
+          p3[0] - L1.u[0] * h3 - L1.nIn[0] * lat3,
+          p3[1] - L1.u[1] * h3 - L1.nIn[1] * lat3
+        ];
+
+        const NB = 30;
+        for (let i = 1; i <= NB; i++) {
+          pts.push(cubicBezier2D(p0, p1, p2, p3, i / NB));
+        }
+        const curveEndIdx = pts.length - 1;
+
+        const N2 = 12;
+        for (let i = 1; i <= N2; i++) {
+          const r = rMrg + ((L1.ext - rMrg) * i) / N2;
+          pts.push(legPt(to, r, -L1.d));
+        }
+
+        return { pts, curveStartIdx, curveEndIdx, divPt: p0, mrgPt: p3 };
+      }
+
+      // 1) Combined Roundabout O (shifted East [0.2, -1.2], R=4.65m when paired with triangular island)
+      const RAB_CENTER = [0.2, -1.2];
+      const RAB_RING_R = 4.65;
+      const RAB_ANGLES = {
+        A: { inDeg: 90,   outDeg: 118,  flareR: 12.8 },
+        B: { inDeg: -37,  outDeg: -9,   flareR: 13.5 },
+        C: { inDeg: -125, outDeg: -97,  flareR: 12.2 },
+        D: { inDeg: -174, outDeg: -146, flareR: 13.8 }
+      };
+
+      // 2) Pure Circular Roundabout O ONLY (centered naturally at [-0.8, -0.6], larger island R=3.05m, circulatory lane R=5.60m, NO triangular island)
+      const ONLY_RAB_CENTER = [-0.8, -0.6];
+      const ONLY_RAB_RING_R = 5.60;
+      const ONLY_RAB_ANGLES = {
+        A: { inDeg: 91,   outDeg: 118,  flareR: 13.8 },
+        B: { inDeg: -37,  outDeg: -9,   flareR: 14.2 },
+        C: { inDeg: -124, outDeg: -96,  flareR: 12.6 },
+        D: { inDeg: -174, outDeg: -147, flareR: 15.2 }
+      };
+
+      function rabRingPtAt(center, ringR, deg) {
+        const a = deg * DEG;
+        return [center[0] + ringR * Math.cos(a), center[1] + ringR * Math.sin(a)];
+      }
+      function rabRingPt(deg) {
+        return rabRingPtAt(RAB_CENTER, RAB_RING_R, deg);
+      }
+      function rabRingTan(deg) {
+        const a = deg * DEG;
+        return [Math.sin(a), -Math.cos(a)];
+      }
+
+      function buildGenericRoundaboutCurve(spec, center, ringR, anglesMap, useSlipDA) {
+        if (spec.id === 'D_A' && useSlipDA) {
+          return buildCurveFromParams(spec.from, spec.to, spec.rDiv, spec.rMrg, spec.h0, spec.h3, spec.lat0, spec.lat3).pts;
+        }
+        const L0 = LEGS[spec.from], L1 = LEGS[spec.to];
+        const cfg0 = anglesMap[spec.from], cfg1 = anglesMap[spec.to];
+        const pts = [];
+        for (let i = 0; i <= 8; i++) {
+          const r = L0.ext - ((L0.ext - cfg0.flareR) * i) / 8;
+          pts.push(legPt(spec.from, r, L0.d));
+        }
+        const e0 = legPt(spec.from, cfg0.flareR, L0.d);
+        const e3 = rabRingPtAt(center, ringR, cfg0.inDeg);
+        const tIn = rabRingTan(cfg0.inDeg);
+        const hEntry = ringR > 5.0 ? 3.0 : 2.6;
+        const hTan = ringR > 5.0 ? 2.4 : 2.1;
+        const e1 = [e0[0] + L0.uIn[0] * hEntry, e0[1] + L0.uIn[1] * hEntry];
+        const e2 = [e3[0] - tIn[0] * hTan, e3[1] - tIn[1] * hTan];
+        for (let i = 1; i <= 12; i++) pts.push(cubicBezier2D(e0, e1, e2, e3, i / 12));
+
+        let aStart = cfg0.inDeg, aEnd = cfg1.outDeg;
+        while (aEnd >= aStart) aEnd -= 360;
+        const arcSteps = Math.max(8, Math.round(Math.abs(aEnd - aStart) / 7));
+        for (let i = 1; i < arcSteps; i++) {
+          pts.push(rabRingPtAt(center, ringR, aStart + ((aEnd - aStart) * i) / arcSteps));
+        }
+
+        const x0 = rabRingPtAt(center, ringR, aEnd), tOut = rabRingTan(aEnd);
+        const x3 = legPt(spec.to, cfg1.flareR, -L1.d);
+        const x1 = [x0[0] + tOut[0] * hTan, x0[1] + tOut[1] * hTan];
+        const x2 = [x3[0] - L1.u[0] * hEntry, x3[1] - L1.u[1] * hEntry];
+        for (let i = 0; i <= 12; i++) pts.push(cubicBezier2D(x0, x1, x2, x3, i / 12));
+
+        for (let i = 1; i <= 8; i++) {
+          const r = cfg1.flareR + ((L1.ext - cfg1.flareR) * i) / 8;
+          pts.push(legPt(spec.to, r, -L1.d));
+        }
+        return pts;
+      }
+
+      function buildArcTable(pts) {
+        const cum = [0];
+        let total = 0;
+        for (let i = 1; i < pts.length; i++) {
+          total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+          cum.push(total);
+        }
+        return { pts, cum, total };
+      }
+
+      function samplePathAtDist(table, dist) {
+        const d = Math.max(0, Math.min(table.total, dist));
+        const { pts, cum } = table;
+        let lo = 0, hi = cum.length - 1;
+        while (lo < hi - 1) {
+          const mid = (lo + hi) >> 1;
+          if (cum[mid] <= d) lo = mid; else hi = mid;
+        }
+        const seg = cum[hi] - cum[lo] || 1e-5;
+        const t = (d - cum[lo]) / seg;
+        const x = pts[lo][0] + (pts[hi][0] - pts[lo][0]) * t;
+        const z = pts[lo][1] + (pts[hi][1] - pts[lo][1]) * t;
+        const dx = pts[hi][0] - pts[lo][0], dz = pts[hi][1] - pts[lo][1];
+        const l = Math.hypot(dx, dz) || 1;
+        return { x, z, dirX: dx / l, dirZ: dz / l };
+      }
+
+      const streams = {};
+      const streamList = [];
+      for (const spec of STREAM_SPECS) {
+        const chanCurve = buildCurveFromParams(spec.from, spec.to, spec.rDiv, spec.rMrg, spec.h0, spec.h3, spec.lat0, spec.lat3);
+        const unchanCurve = spec.unchan
+          ? buildCurveFromParams(spec.from, spec.to, spec.unchan.rDiv, spec.unchan.rMrg, spec.unchan.h0, spec.unchan.h3, 0, 0)
+          : chanCurve;
+
+        const L0 = LEGS[spec.from];
+        const obj = {
+          ...spec,
+          color: STREAM_COLORS[spec.move],
+          chanCurve,
+          unchanCurve,
+          chanPath: buildArcTable(chanCurve.pts),
+          unchanPath: buildArcTable(unchanCurve.pts),
+          rabChanPath: buildArcTable(buildGenericRoundaboutCurve(spec, RAB_CENTER, RAB_RING_R, RAB_ANGLES, true)),
+          rabUnchanPath: buildArcTable(buildGenericRoundaboutCurve(spec, RAB_CENTER, RAB_RING_R, RAB_ANGLES, false)),
+          rabOnlyPath: buildArcTable(buildGenericRoundaboutCurve(spec, ONLY_RAB_CENTER, ONLY_RAB_RING_R, ONLY_RAB_ANGLES, false)),
+          stopDist: L0.ext - L0.stopR
+        };
+        streams[spec.id] = obj;
+        streamList.push(obj);
+      }
+
+      // ==================== EXACT GEOMETRIC CONFLICT DETECTOR ====================
+      function segIntersect(a0, a1, b0, b1) {
+        const rX = a1[0] - a0[0], rZ = a1[1] - a0[1];
+        const sX = b1[0] - b0[0], sZ = b1[1] - b0[1];
+        const denom = rX * sZ - rZ * sX;
+        if (Math.abs(denom) < 1e-7) return null;
+        const qpX = b0[0] - a0[0], qpZ = b0[1] - a0[1];
+        const t = (qpX * sZ - qpZ * sX) / denom;
+        const u = (qpX * rZ - qpZ * rX) / denom;
+        if (t >= 0 && t <= 1 && u >= 0 && u <= 1) {
+          const x = a0[0] + t * rX, z = a0[1] + t * rZ;
+          const lA = Math.hypot(rX, rZ) || 1, lB = Math.hypot(sX, sZ) || 1;
+          const cosA = Math.max(-1, Math.min(1, (rX * sX + rZ * sZ) / (lA * lB)));
+          return { x, z, angleDeg: Math.round(Math.acos(cosA) / DEG) };
+        }
+        return null;
+      }
+
+      function buildConflictSet(channelized) {
+        const list = [];
+        const getC = st => channelized ? st.chanCurve : st.unchanCurve;
+
+        // 1. 8 Diverging points
+        for (const k of LEG_KEYS) {
+          const sT = streamList.find(s => s.from === k && s.move === 'T');
+          const sL = streamList.find(s => s.from === k && s.move === 'L');
+          const sR = streamList.find(s => s.from === k && s.move === 'R');
+
+          list.push({
+            id: `div_R_${k}`,
+            type: 'diverging',
+            x: getC(sR).divPt[0],
+            z: getC(sR).divPt[1],
+            streams: [sT.id, sR.id],
+            angle: '18° – 28°',
+            title: k === 'D' && channelized
+              ? 'Tách dòng vào Làn kênh hóa D → A (Trước mũi đảo)'
+              : `Tách dòng Rẽ phải — ${LEGS[k].short}`,
+            riskDesc: k === 'D'
+              ? (channelized
+                  ? 'Xe rẽ phải D → A được tách sớm ngay trước mũi Tây của Đảo tam giác sơn phân luồng, không cản trở dòng xe đi thẳng D → B.'
+                  : 'Khi chưa sơn đảo tam giác, xe rẽ phải D → A tách muộn và cắt chéo tự do qua khoảng mặt nhựa rộng.')
+              : `Xe trên ${LEGS[k].short} giảm tốc tách sang phải (${sR.from} → ${sR.to}) khỏi làn đi thẳng.`,
+            solution: k === 'D'
+              ? 'Mũi dẫn hướng Đảo tam giác sơn vạch 4.2 kết hợp mũi tên phân làn trước đảo.'
+              : 'Mở rộng bán kính bó vỉa và sơn mũi tên chỉ hướng.'
+          });
+
+          list.push({
+            id: `div_L_${k}`,
+            type: 'diverging',
+            x: getC(sL).divPt[0],
+            z: getC(sL).divPt[1],
+            streams: [sT.id, sL.id],
+            angle: '20° – 35°',
+            title: `Tách dòng Cắt trái — ${LEGS[k].short}`,
+            riskDesc: k === 'B'
+              ? 'Dòng ưu tiên chính B → A tách khỏi B → D tại cửa nhánh B và uốn sang trái cắt qua tâm nút.'
+              : `Xe rẽ trái (${sL.from} → ${sL.to}) giảm tốc chờ nhường đường ngay trên làn vào của ${LEGS[k].short}.`,
+            solution: 'Vạch dẫn hướng đứt nét trong nút hoặc bố trí Đảo vòng xuyến O.'
+          });
+        }
+
+        // 2. 8 Merging points
+        for (const k of LEG_KEYS) {
+          const sT = streamList.find(s => s.to === k && s.move === 'T');
+          const sL = streamList.find(s => s.to === k && s.move === 'L');
+          const sR = streamList.find(s => s.to === k && s.move === 'R');
+
+          list.push({
+            id: `mrg_L_${k}`,
+            type: 'merging',
+            x: getC(sL).mrgPt[0],
+            z: getC(sL).mrgPt[1],
+            streams: [sT.id, sL.id],
+            angle: '25° – 42°',
+            title: `Nhập dòng Rẽ trái — Lối ra ${LEGS[k].short}`,
+            riskDesc: `Luồng ${sL.from} → ${sL.to} vượt qua tâm nút và nhập chung vào làn ra ${LEGS[k].short} cùng với ${sT.from} → ${sT.to}.`,
+            solution: 'Vạch kênh hóa dẫn hướng cửa ra hoặc phân pha đèn tín hiệu.'
+          });
+
+          list.push({
+            id: `mrg_R_${k}`,
+            type: 'merging',
+            x: getC(sR).mrgPt[0],
+            z: getC(sR).mrgPt[1],
+            streams: [sT.id, sR.id],
+            altStream: sL.id,
+            angle: '20° – 35°',
+            title: k === 'A' && channelized
+              ? 'Nhập dòng từ Làn kênh hóa D → A (Sau mũi đảo Nam)'
+              : `Nhập dòng Rẽ phải — Lối ra ${LEGS[k].short}`,
+            riskDesc: k === 'A'
+              ? (channelized
+                  ? 'Sau khi đi hết rãnh kênh hóa bên ngoài đảo tam giác, dòng D → A qua vạch nhường đường rồi nhập êm thuận góc hẹp vào nhánh A.'
+                  : 'Không có đảo tam giác, xe D → A nhập góc lớn trực tiếp ngay đầu cổ nút nhánh A.')
+              : k === 'D'
+              ? 'Xe từ nhánh C (UBND xã) ngoặt góc nhọn 49° nhập vào dòng xe chính đi về D, tầm nhìn ngoái lại rất hạn chế.'
+              : `Luồng rẽ phải ${sR.from} → ${sR.to} nhập vào làn ra ${LEGS[k].short}.`,
+            solution: k === 'A'
+              ? 'Duy trì Đảo tam giác sơn phân luồng + vạch tam giác nhường đường (Vạch 1.13) cuối rãnh D → A.'
+              : 'Biển STOP trên nhánh phụ C hoặc bổ sung vòng xuyến O.'
+          });
+        }
+
+        // 3. 16 Exact Geometric Crossing points
+        for (let i = 0; i < streamList.length; i++) {
+          for (let j = i + 1; j < streamList.length; j++) {
+            const stA = streamList[i], stB = streamList[j];
+            if (stA.from === stB.from || stA.to === stB.to) continue;
+            const cA = getC(stA), cB = getC(stB);
+            let hit = null;
+            for (let u = cA.curveStartIdx + 1; u < cA.curveEndIdx && !hit; u++) {
+              for (let v = cB.curveStartIdx + 1; v < cB.curveEndIdx; v++) {
+                hit = segIntersect(cA.pts[u], cA.pts[u + 1], cB.pts[v], cB.pts[v + 1]);
+                if (hit) break;
+              }
+            }
+            if (!hit) continue;
+
+            const involvesBA = stA.id === 'B_A' || stB.id === 'B_A';
+            const involvesC = stA.from === 'C' || stA.to === 'C' || stB.from === 'C' || stB.to === 'C';
+            let riskDesc = `Hai luồng ${stA.from} → ${stA.to} và ${stB.from} → ${stB.to} cắt nhau trực tiếp tại góc ${hit.angleDeg}° trong vùng tâm nút.`;
+            if (involvesBA) {
+              riskDesc = `Xung đột nguy hiểm đặc thù: Xe trên trục chính B → A cắt xiên (${hit.angleDeg}°) qua luồng ${stA.id === 'B_A' ? stB.from + ' → ' + stB.to : stA.from + ' → ' + stA.to}.`;
+            } else if (involvesC) {
+              riskDesc = `Luồng ra/vào nhánh phụ C (UBND xã) cắt ngang dòng xe chính tại góc ${hit.angleDeg}°.`;
+            }
+
+            list.push({
+              id: `crs_${stA.id}__${stB.id}`,
+              type: 'crossing',
+              x: hit.x,
+              z: hit.z,
+              streams: [stA.id, stB.id],
+              angle: `${hit.angleDeg}°`,
+              title: `Giao cắt ${stA.from}→${stA.to} × ${stB.from}→${stB.to}`,
+              riskDesc,
+              solution: 'Kết hợp Đảo tam giác kênh hóa với Đảo vòng xuyến O (xóa 100% cắt dòng) hoặc Đèn tín hiệu 3 pha.'
+            });
+          }
+        }
+        return list;
+      }
+
+      const conflictsChan = buildConflictSet(true);
+      const conflictsUnchan = buildConflictSet(false);
+
+      function buildRoundaboutConflicts(channelized) {
+        const list = [];
+        const CCW_PREV = { A: 'D', B: 'A', C: 'B', D: 'C' };
+        const CCW_NEXT = { A: 'B', B: 'C', C: 'D', D: 'A' };
+        for (const k of LEG_KEYS) {
+          const cfg = RAB_ANGLES[k];
+          const mPt = rabRingPt(cfg.inDeg);
+          const dPt = rabRingPt(cfg.outDeg);
+          const prevK = CCW_PREV[k], nextK = CCW_NEXT[k];
+
+          list.push({
+            id: `rab_mrg_${k}`,
+            type: 'merging',
+            x: mPt[0], z: mPt[1],
+            streams: [k === 'D' ? 'D_B' : `${k}_${nextK}`, `${prevK}_${nextK === 'A' ? 'B' : nextK}`],
+            angle: '25° – 35°',
+            title: `Nhập vào Vòng xuyến O — Từ ${LEGS[k].short}`,
+            riskDesc: `Xe từ ${LEGS[k].short} nhường đường nhập êm thuận ngược chiều kim đồng hồ vào vòng xuyến O.`,
+            solution: 'Vạch nhường đường cửa vào vòng xuyến O.'
+          });
+
+          list.push({
+            id: `rab_div_${k}`,
+            type: 'diverging',
+            x: dPt[0], z: dPt[1],
+            streams: [k === 'A' ? 'B_A' : `${prevK}_${k}`, 'D_B'],
+            angle: '25° – 35°',
+            title: `Tách khỏi Vòng xuyến O — Ra ${LEGS[k].short}`,
+            riskDesc: `Xe tách khỏi làn xuyến O đi ra ${LEGS[k].short}, hoàn toàn không có xung đột giao cắt.`,
+            solution: 'Vạch kênh hóa dẫn hướng lối ra.'
+          });
+        }
+
+        // When triangular channelizing island is active, D -> A uses the dedicated slip lane (1 early diverge + 1 downstream merge)
+        if (channelized) {
+          const sDA = streams['D_A'];
+          list.push({
+            id: 'rab_slip_div_DA',
+            type: 'diverging',
+            x: sDA.chanCurve.divPt[0],
+            z: sDA.chanCurve.divPt[1],
+            streams: ['D_B', 'D_A'],
+            angle: '20°',
+            title: 'Tách sớm vào Làn rẽ phải kênh hóa D → A',
+            riskDesc: 'Xe rẽ phải D → A tách vào rãnh riêng bên ngoài Đảo tam giác, không cần đi vào vòng xuyến O giúp giảm tải cho đảo trung tâm.',
+            solution: 'Đảo tam giác sơn phân luồng (Vạch 4.2).'
+          });
+          list.push({
+            id: 'rab_slip_mrg_DA',
+            type: 'merging',
+            x: sDA.chanCurve.mrgPt[0],
+            z: sDA.chanCurve.mrgPt[1],
+            streams: ['B_A', 'D_A'],
+            angle: '22°',
+            title: 'Nhập dòng từ Làn kênh hóa D → A vào nhánh A',
+            riskDesc: 'Xe từ rãnh rẽ phải D → A qua vạch nhường đường nhập êm thuận vào nhánh A sau mũi đảo tam giác.',
+            solution: 'Vạch tam giác nhường đường cuối làn rẽ phải D → A.'
+          });
+        }
+        return list;
+      }
+
+      const rabConflictsChan = buildRoundaboutConflicts(true);
+      const rabConflictsUnchan = buildRoundaboutConflicts(false);
+
+      // Pure Circular Roundabout O ONLY: exactly 8 low-speed conflicts (4 Merging + 4 Diverging, 0 Crossing)
+      const onlyRabConflicts = (() => {
+        const list = [];
+        const mrgPairs = {
+          A: ['A_B', 'D_B'],
+          B: ['B_C', 'A_C'],
+          C: ['C_D', 'B_D'],
+          D: ['D_A', 'C_A']
+        };
+        const divPairs = {
+          A: ['D_A', 'D_B'],
+          B: ['A_B', 'A_C'],
+          C: ['B_C', 'B_D'],
+          D: ['C_D', 'C_A']
+        };
+        for (const k of LEG_KEYS) {
+          const cfg = ONLY_RAB_ANGLES[k];
+          const mPt = rabRingPtAt(ONLY_RAB_CENTER, ONLY_RAB_RING_R, cfg.inDeg);
+          const dPt = rabRingPtAt(ONLY_RAB_CENTER, ONLY_RAB_RING_R, cfg.outDeg);
+
+          list.push({
+            id: `only_rab_mrg_${k}`,
+            type: 'merging',
+            x: mPt[0], z: mPt[1],
+            streams: mrgPairs[k],
+            angle: '25° – 35° (Tốc độ thấp)',
+            title: `Nhập vào Vòng xuyến tròn O — Từ ${LEGS[k].short}`,
+            riskDesc: `Mọi xe từ ${LEGS[k].short} giảm tốc nhường đường cho dòng xe đang chạy ngược chiều kim đồng hồ quanh Đảo tròn O trước khi nhập vào làn xuyến.`,
+            solution: 'Đảo giao thông vòng xuyến tròn O bán kính 3,05m + vạch nhường đường tại cửa vào.'
+          });
+
+          list.push({
+            id: `only_rab_div_${k}`,
+            type: 'diverging',
+            x: dPt[0], z: dPt[1],
+            streams: divPairs[k],
+            angle: '25° – 35° (Tốc độ thấp)',
+            title: `Tách khỏi Vòng xuyến tròn O — Ra ${LEGS[k].short}`,
+            riskDesc: `Xe bật xi-nhan phải tách êm thuận khỏi làn xuyến tròn O để ra ${LEGS[k].short} (bao gồm cả luồng D → A đều qua xuyến), không còn điểm giao cắt.`,
+            solution: 'Đảo tròn O dẫn hướng tập trung toàn bộ 12 luồng xe 2 chiều.'
+          });
+        }
+        return list;
+      })();
+
+      // ==================== OPERATING MODES & 3-PHASE SIGNAL SCHEDULE ====================
+      const SIGNAL3_PHASES = [
+        {
+          name: 'Pha 1/3: Trục chính A ↔ B Đèn Xanh (Làn D→A rẽ phải qua đảo)',
+          desc: 'D→B, D→C dừng trước đảo tam giác; riêng D→A vẫn rẽ phải liên tục qua rãnh kênh hóa!',
+          greenBranches: new Set(['A', 'B'])
+        },
+        {
+          name: 'Pha 2/3: Nhánh D Đèn Xanh (đi A, B, C)',
+          desc: 'Trục A-B và nhánh C dừng → 0 điểm giao cắt!',
+          greenBranches: new Set(['D'])
+        },
+        {
+          name: 'Pha 3/3: Nhánh C (UBND xã) Đèn Xanh (đi A, B, D)',
+          desc: 'Các nhánh chính dừng → Xe ra khỏi UBND xã an toàn tuyệt đối (0 giao cắt)!',
+          greenBranches: new Set(['C'])
+        }
+      ];
+
+      const state = {
+        mode: 'chan2way',        // 'chan2way' | 'chanStopC' | 'roundabout' | 'signal3'
+        showChannelization: true, // Default ON: Painted triangular island + QCVN 41 markings active!
+        showContext: true,
+        phaseIndex: 0,
+        autoPhase: true,
+        phaseTimer: 0,
+        phaseDuration: 5.5,
+        typeEnabled: { crossing: true, merging: true, diverging: true },
+        branchFilter: 'all',
+        moveFilter: 'all',
+        autoRotate: false,
+        playing: true,
+        hoveredConflict: null,
+        selectedConflict: null,
+        spotlight: null
+      };
+
+      function getStreamActivePath(st) {
+        if (state.mode === 'roundaboutOnly') {
+          return st.rabOnlyPath;
+        }
+        if (state.mode === 'roundabout') {
+          return state.showChannelization ? st.rabChanPath : st.rabUnchanPath;
+        }
+        return state.showChannelization ? st.chanPath : st.unchanPath;
+      }
+
+      function isStreamGreen(streamId) {
+        if (state.mode !== 'signal3') return true;
+        // When channelized triangular island is active, D -> A right-turn slip lane bypasses D's stop bar continuously!
+        if (streamId === 'D_A' && state.showChannelization) return true;
+        const st = streams[streamId];
+        const p = SIGNAL3_PHASES[state.phaseIndex % SIGNAL3_PHASES.length];
+        return p.greenBranches.has(st.from);
+      }
+
+      function isStreamVisibleByFilter(st) {
+        if (state.branchFilter !== 'all' && st.from !== state.branchFilter) return false;
+        if (state.moveFilter !== 'all' && st.move !== state.moveFilter) return false;
+        return true;
+      }
+
+      function isConflictActiveInPhase(c) {
+        if (state.mode !== 'signal3') return true;
+        const [sA, sB] = c.streams;
+        if (c.altStream) {
+          return isStreamGreen(sB) && (isStreamGreen(sA) || isStreamGreen(c.altStream));
+        }
+        return isStreamGreen(sA) && isStreamGreen(sB);
+      }
+
+      function isConflictMatchesFilter(c) {
+        if (state.branchFilter === 'all' && state.moveFilter === 'all') return true;
+        return c.streams.some(sid => streams[sid] && isStreamVisibleByFilter(streams[sid]));
+      }
+
+      function isConflictInSpotlight(c) {
+        if (!state.spotlight) return false;
+        if (state.spotlight === 'DA_island') return c.streams.includes('D_A') || c.streams.includes('A_D');
+        if (state.spotlight === 'BA_cuts') return c.type === 'crossing' && c.streams.includes('B_A');
+        if (state.spotlight === 'C_branch') return c.streams.some(sid => sid.startsWith('C_') || sid.endsWith('_C'));
+        if (state.spotlight === 'CD_acute') return c.streams.includes('C_D') || c.streams.includes('D_C');
+        return false;
+      }
+
+      function getSpotlightStreams() {
+        if (!state.spotlight) return null;
+        if (state.spotlight === 'DA_island') return new Set(['D_A', 'D_B', 'C_A', 'A_D', 'B_A']);
+        if (state.spotlight === 'BA_cuts') return new Set(['B_A', 'D_B', 'A_C', 'A_D', 'C_B']);
+        if (state.spotlight === 'C_branch') return new Set(['C_A', 'C_B', 'C_D', 'A_C', 'B_C', 'D_C']);
+        if (state.spotlight === 'CD_acute') return new Set(['C_D', 'D_C', 'B_D', 'A_D']);
+        return null;
+      }
+
+      function getCurrentConflictPool() {
+        if (state.mode === 'roundaboutOnly') {
+          return onlyRabConflicts;
+        }
+        if (state.mode === 'roundabout') {
+          return state.showChannelization ? rabConflictsChan : rabConflictsUnchan;
+        }
+        return state.showChannelization ? conflictsChan : conflictsUnchan;
+      }
+
+      // ==================== ANIMATED 3D VEHICLES ====================
+      const vehicles = [];
+      function initVehicles() {
+        vehicles.length = 0;
+        streamList.forEach((st, idx) => {
+          const isMain = st.id === 'A_B' || st.id === 'B_A' || st.id === 'D_A' || st.move === 'T';
+          const count = isMain ? 2 : 1;
+          const path = getStreamActivePath(st);
+          for (let j = 0; j < count; j++) {
+            vehicles.push({
+              streamId: st.id,
+              frac: (idx * 0.19 + j * 0.51) % 1, // Store normalized progress [0..1] so path changes never jump off-lane!
+              speed: st.from === 'C' ? 4.8 : (st.id === 'D_A' ? 5.2 : (isMain ? 6.3 : 5.4)),
+              length: isMain && j === 1 ? 3.45 : 3.0,
+              width: 1.50,
+              height: 1.15,
+              stopWait: 0
+            });
+          }
+        });
+      }
+      initVehicles();
+
+      function updateVehicles(dt) {
+        if (!state.playing) return;
+        for (let i = 0; i < vehicles.length; i++) {
+          const v = vehicles[i];
+          const st = streams[v.streamId];
+          const path = getStreamActivePath(st);
+          const curDist = v.frac * path.total;
+          const green = isStreamGreen(v.streamId);
+          let spd = v.speed;
+
+          // Red-light stopping behind branch stop bar
+          if (!green) {
+            const dStop = st.stopDist - curDist;
+            if (dStop > 0.15 && dStop < 5.6) {
+              spd = dStop < 0.75 ? 0 : v.speed * ((dStop - 0.5) / 5.1);
+            }
+          }
+
+          // Mode 2 (chanStopC): vehicles exiting minor branch C pause at STOP line to yield
+          if (state.mode === 'chanStopC' && st.from === 'C') {
+            const dStop = st.stopDist - curDist;
+            if (dStop > 0 && dStop < 1.1 && v.stopWait < 1.35) {
+              v.stopWait += dt;
+              spd = 0;
+            } else if (dStop < -2.0) {
+              v.stopWait = 0;
+            }
+          }
+
+          // Same-stream spacing check
+          for (let j = 0; j < vehicles.length; j++) {
+            if (i === j) continue;
+            const o = vehicles[j];
+            if (o.streamId === v.streamId) {
+              let gap = (o.frac - v.frac) * path.total;
+              if (gap < 0) gap += path.total;
+              if (gap > 0 && gap < 5.6) {
+                spd = Math.min(spd, gap < 4.2 ? 0 : spd * 0.35);
+              }
+            }
+          }
+
+          v.frac += (spd * dt) / (path.total || 1);
+          if (v.frac >= 1) {
+            v.frac -= 1;
+            v.stopWait = 0;
+          }
+        }
+      }
+
+      // ==================== 3D CAMERA & PROJECTION ENGINE ====================
+      const canvas = document.getElementById('scene3d');
+      const ctx = canvas.getContext('2d');
+      let viewW = 800, viewH = 500, dpr = 1;
+
+      const cam = {
+        yaw: 0.08,
+        pitch: 0.92,
+        dist: 43.0,
+        tx: -1.5, ty: 0, tz: -0.5,
+        targetYaw: 0.08,
+        targetPitch: 0.92,
+        targetDist: 43.0,
+        targetTx: -1.5, targetTy: 0, targetTz: -0.5,
+        pos: [0, 30, 30],
+        right: [1, 0, 0],
+        up: [0, 1, 0],
+        fwd: [0, 0, -1],
+        focal: 520
+      };
+
+      function resizeCanvas() {
+        const rect = canvas.parentElement.getBoundingClientRect();
+        viewW = Math.max(280, rect.width);
+        viewH = Math.max(260, rect.height);
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+      }
+      new ResizeObserver(resizeCanvas).observe(canvas.parentElement);
+      resizeCanvas();
+
+      function updateCameraBasis(dt) {
+        if (state.autoRotate) cam.targetYaw += dt * 0.22;
+        const k = Math.min(1, dt * 10);
+        cam.yaw += (cam.targetYaw - cam.yaw) * k;
+        cam.pitch += (cam.targetPitch - cam.pitch) * k;
+        cam.dist += (cam.targetDist - cam.dist) * k;
+        cam.tx += (cam.targetTx - cam.tx) * k;
+        cam.ty += (cam.targetTy - cam.ty) * k;
+        cam.tz += (cam.targetTz - cam.tz) * k;
+
+        const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+        const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+        cam.pos[0] = cam.tx + cam.dist * cp * sy;
+        cam.pos[1] = cam.ty + cam.dist * sp;
+        cam.pos[2] = cam.tz + cam.dist * cp * cy;
+
+        let fx = cam.tx - cam.pos[0], fy = cam.ty - cam.pos[1], fz = cam.tz - cam.pos[2];
+        const fl = Math.hypot(fx, fy, fz) || 1;
+        fx /= fl; fy /= fl; fz /= fl;
+        cam.fwd = [fx, fy, fz];
+
+        let rx = -fz, ry = 0, rz = fx;
+        const rl = Math.hypot(rx, rz) || 1;
+        rx /= rl; rz /= rl;
+        cam.right = [rx, ry, rz];
+
+        cam.up = [
+          ry * fz - rz * fy,
+          rz * fx - rx * fz,
+          rx * fy - ry * fx
+        ];
+        cam.focal = Math.min(viewW, viewH) * 1.14;
+      }
+
+      function worldToCam(x, y, z) {
+        const dx = x - cam.pos[0], dy = y - cam.pos[1], dz = z - cam.pos[2];
+        return [
+          dx * cam.right[0] + dy * cam.right[1] + dz * cam.right[2],
+          dx * cam.up[0] + dy * cam.up[1] + dz * cam.up[2],
+          dx * cam.fwd[0] + dy * cam.fwd[1] + dz * cam.fwd[2]
+        ];
+      }
+
+      function projectPoint(x, y, z) {
+        const c = worldToCam(x, y, z);
+        if (c[2] < NEAR) return null;
+        const inv = cam.focal / c[2];
+        return { x: viewW * 0.5 + c[0] * inv, y: viewH * 0.5 - c[1] * inv, z: c[2], scale: inv };
+      }
+
+      function projectPolygon(verts3D) {
+        const camVerts = verts3D.map(v => worldToCam(v[0], v[1], v[2]));
+        const clipped = [];
+        for (let i = 0; i < camVerts.length; i++) {
+          const cur = camVerts[i];
+          const prev = camVerts[(i + camVerts.length - 1) % camVerts.length];
+          const curIn = cur[2] >= NEAR;
+          const prevIn = prev[2] >= NEAR;
+          if (curIn !== prevIn) {
+            const t = (NEAR - prev[2]) / (cur[2] - prev[2]);
+            clipped.push([
+              prev[0] + (cur[0] - prev[0]) * t,
+              prev[1] + (cur[1] - prev[1]) * t,
+              NEAR
+            ]);
+          }
+          if (curIn) clipped.push(cur);
+        }
+        if (clipped.length < 3) return null;
+        return clipped.map(c => {
+          const inv = cam.focal / c[2];
+          return [viewW * 0.5 + c[0] * inv, viewH * 0.5 - c[1] * inv, c[2]];
+        });
+      }
+
+      function fillPoly3D(verts3D, fillStyle, strokeStyle = null, lineWidth = 1) {
+        const pts = projectPolygon(verts3D);
+        if (!pts) return;
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+        if (fillStyle) {
+          ctx.fillStyle = fillStyle;
+          ctx.fill();
+        }
+        if (strokeStyle) {
+          ctx.strokeStyle = strokeStyle;
+          ctx.lineWidth = lineWidth;
+          ctx.stroke();
+        }
+      }
+
+      function strokePolyline3D(verts3D, strokeStyle, lineWidth, dash = null) {
+        const camPts = verts3D.map(v => worldToCam(v[0], v[1], v[2]));
+        ctx.save();
+        ctx.strokeStyle = strokeStyle;
+        ctx.lineWidth = lineWidth;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (dash) ctx.setLineDash(dash);
+        ctx.beginPath();
+        let started = false;
+        for (let i = 0; i < camPts.length; i++) {
+          const c = camPts[i];
+          if (c[2] < NEAR) { started = false; continue; }
+          const sx = viewW * 0.5 + (c[0] * cam.focal) / c[2];
+          const sy = viewH * 0.5 - (c[1] * cam.focal) / c[2];
+          if (!started) { ctx.moveTo(sx, sy); started = true; }
+          else ctx.lineTo(sx, sy);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      const LIGHT_DIR = (() => {
+        const lx = 0.38, ly = 0.85, lz = 0.36;
+        const l = Math.hypot(lx, ly, lz);
+        return [lx / l, ly / l, lz / l];
+      })();
+
+      function shadeHex(hex, factor) {
+        const h = hex.replace('#', '');
+        const r = Math.min(255, Math.round(parseInt(h.slice(0, 2), 16) * factor));
+        const g = Math.min(255, Math.round(parseInt(h.slice(2, 4), 16) * factor));
+        const b = Math.min(255, Math.round(parseInt(h.slice(4, 6), 16) * factor));
+        return `rgb(${r},${g},${b})`;
+      }
+
+      function faceNormal(v0, v1, v2) {
+        const ax = v1[0] - v0[0], ay = v1[1] - v0[1], az = v1[2] - v0[2];
+        const bx = v2[0] - v0[0], by = v2[1] - v0[1], bz = v2[2] - v0[2];
+        let nx = ay * bz - az * by;
+        let ny = az * bx - ax * bz;
+        let nz = ax * by - ay * bx;
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        return [nx / nl, ny / nl, nz / nl];
+      }
+
+      function pushOrientedBoxFaces(queue, cx, yBottom, cz, dirX, dirZ, len, wid, hgt, hexColor, alpha = 1) {
+        const hl = len * 0.5, hw = wid * 0.5;
+        const rx = -dirZ, rz = dirX;
+        const y0 = yBottom, y1 = yBottom + hgt;
+
+        const p0 = [cx + dirX * hl + rx * hw, cz + dirZ * hl + rz * hw];
+        const p1 = [cx + dirX * hl - rx * hw, cz + dirZ * hl - rz * hw];
+        const p2 = [cx - dirX * hl - rx * hw, cz - dirZ * hl - rz * hw];
+        const p3 = [cx - dirX * hl + rx * hw, cz - dirZ * hl + rz * hw];
+
+        const b0 = [p0[0], y0, p0[1]], b1 = [p1[0], y0, p1[1]], b2 = [p2[0], y0, p2[1]], b3 = [p3[0], y0, p3[1]];
+        const t0 = [p0[0], y1, p0[1]], t1 = [p1[0], y1, p1[1]], t2 = [p2[0], y1, p2[1]], t3 = [p3[0], y1, p3[1]];
+
+        const faces = [
+          [t0, t1, t2, t3], // Top (+Y)
+          [b0, b1, t1, t0], // Front
+          [b2, b3, t3, t2], // Rear
+          [b3, b0, t0, t3], // Right
+          [b1, b2, t2, t1]  // Left
+        ];
+
+        for (const fv of faces) {
+          const n = faceNormal(fv[0], fv[1], fv[2]);
+          const mx = (fv[0][0] + fv[2][0]) * 0.5;
+          const my = (fv[0][1] + fv[2][1]) * 0.5;
+          const mz = (fv[0][2] + fv[2][2]) * 0.5;
+          if (n[0] * (cam.pos[0] - mx) + n[1] * (cam.pos[1] - my) + n[2] * (cam.pos[2] - mz) <= 0) continue;
+          const dotL = Math.max(0, n[0] * LIGHT_DIR[0] + n[1] * LIGHT_DIR[1] + n[2] * LIGHT_DIR[2]);
+          queue.push({
+            depth: worldToCam(mx, my, mz)[2],
+            draw: () => {
+              ctx.save();
+              ctx.globalAlpha = alpha;
+              fillPoly3D(fv, shadeHex(hexColor, 0.58 + 0.44 * dotL), 'rgba(0,0,0,0.18)', 0.6);
+              ctx.restore();
+            }
+          });
+        }
+      }
+
+      // ==================== CURB ARCS & QCVN 41 CHANNELIZATION DRAWING ====================
+      function buildCurbArc(fromLeg, rFrom, latFrom, toLeg, rTo, latTo, h0, h3, latOff0 = 0, latOff3 = 0, steps = 16) {
+        const L0 = LEGS[fromLeg], L1 = LEGS[toLeg];
+        const p0 = legPt(fromLeg, rFrom, latFrom);
+        const p3 = legPt(toLeg, rTo, latTo);
+        const p1 = [
+          p0[0] + L0.uIn[0] * h0 + L0.nIn[0] * latOff0,
+          p0[1] + L0.uIn[1] * h0 + L0.nIn[1] * latOff0
+        ];
+        const p2 = [
+          p3[0] - L1.u[0] * h3 - L1.nIn[0] * latOff3,
+          p3[1] - L1.u[1] * h3 - L1.nIn[1] * latOff3
+        ];
+        const arr = [];
+        for (let i = 0; i <= steps; i++) arr.push(cubicBezier2D(p0, p1, p2, p3, i / steps));
+        return arr;
+      }
+
+      const curbAB = buildCurbArc('A', 15.5, LEGS.A.width * 0.5, 'B', 15.0, -LEGS.B.width * 0.5, 8.2, 8.2);
+      const curbBC = buildCurbArc('B', 15.0, LEGS.B.width * 0.5, 'C', 13.8, -LEGS.C.width * 0.5, 7.2, 6.8);
+      const curbCD = buildCurbArc('C', 13.8, LEGS.C.width * 0.5, 'D', 15.8, -LEGS.D.width * 0.5, 4.6, 4.8);
+      // Flared SW curb matching the wide D->A slip road outside the painted triangular island
+      const curbDA = buildCurbArc('D', 22.2, LEGS.D.width * 0.5, 'A', 21.8, -LEGS.A.width * 0.5, 8.4, 8.4, 2.4, 2.4, 20);
+
+      function drawChannelizationMarkings(renderQueue) {
+        if (!state.showChannelization) return;
+
+        // 1. Main Painted Triangular Channelization Island (Đảo tam giác sơn phân luồng - Vạch 4.2 QCVN 41)
+        const island3D = ISLAND_POLY.map(p => [p[0], 0.022, p[1]]);
+        fillPoly3D(island3D, palette.islandFill);
+
+        // Clipped diagonal white zebra bars inside the curved triangular island
+        for (const bar of ISLAND_ZEBRA_BARS) {
+          fillPoly3D(bar.map(p => [p[0], 0.026, p[1]]), palette.whiteMark);
+        }
+
+        // Continuous solid white border around the painted triangular island
+        const borderClosed = [...ISLAND_POLY, ISLAND_POLY[0]].map(p => [p[0], 0.028, p[1]]);
+        strokePolyline3D(borderClosed, '#ffffff', 2.5);
+
+        // Upstream tapered gore lead-in line on Road D splitting D->A slip lane from D->B main lane
+        const goreLeadStart = legPt('D', 19.6, 2.55);
+        strokePolyline3D([
+          [goreLeadStart[0], 0.026, goreLeadStart[1]],
+          [ISLAND_VW[0], 0.026, ISLAND_VW[1]]
+        ], palette.whiteMark, 2.2);
+
+        // Downstream tapered merge tail line on Road A separating D->A merge from A_out
+        strokePolyline3D([
+          [ISLAND_VS[0], 0.026, ISLAND_VS[1]],
+          [-6.78, 0.026, 13.0]
+        ], palette.whiteMark, 2.0);
+
+        // Shark-tooth Yield Line (Vạch 1.13 nhường đường) across exit of D->A slip lane before merging into Road A
+        for (let i = 0; i < 4; i++) {
+          const f = (i + 0.5) / 4;
+          const bx = -6.85 + (-10.15 - (-6.85)) * f;
+          const bz = 12.8 + (13.4 - 12.8) * f;
+          fillPoly3D([
+            [bx - 0.24, 0.026, bz - 0.05],
+            [bx + 0.24, 0.026, bz + 0.05],
+            [bx + 0.10, 0.026, bz - 0.62]
+          ], palette.whiteMark);
+        }
+
+        // Right-turn curved pavement arrow inside the D->A channelized slip lane
+        const sArr = samplePathAtDist(streams['D_A'].chanPath, streams['D_A'].chanPath.total * 0.50);
+        const rx = -sArr.dirZ, rz = sArr.dirX;
+        strokePolyline3D([
+          [sArr.x - sArr.dirX * 1.1, 0.025, sArr.z - sArr.dirZ * 1.1],
+          [sArr.x + sArr.dirX * 0.7, 0.025, sArr.z + sArr.dirZ * 0.7]
+        ], palette.whiteMark, 2.0);
+        fillPoly3D([
+          [sArr.x + sArr.dirX * 1.15, 0.025, sArr.z + sArr.dirZ * 1.15],
+          [sArr.x + sArr.dirX * 0.45 - rx * 0.45, 0.025, sArr.z + sArr.dirZ * 0.45 - rz * 0.45],
+          [sArr.x + sArr.dirX * 0.45 + rx * 0.45, 0.025, sArr.z + sArr.dirZ * 0.45 + rz * 0.45]
+        ], palette.whiteMark);
+
+        // 2. Dashed white intersection channelizing guide lines (Vạch 1.7 dẫn hướng qua nút)
+        if (state.mode !== 'roundabout') {
+          // Guide curve along NE edge of triangular island guiding D -> B across throat to B centerline
+          const guideDB = [];
+          const g0 = ISLAND_VE;
+          const g3 = legPt('B', 14.2, 0);
+          for (let i = 0; i <= 16; i++) {
+            const p = quadBezier2D(g0, [1.5, -0.2], g3, i / 16);
+            guideDB.push([p[0], 0.022, p[1]]);
+          }
+          strokePolyline3D(guideDB, palette.guideDash, 1.6, [5, 5]);
+
+          // Guide curve guiding A <-> B priority corridor border
+          const guideAB = [];
+          const a0 = legPt('A', 14.2, 0);
+          for (let i = 0; i <= 16; i++) {
+            const p = quadBezier2D(a0, [1.2, 3.2], g3, i / 16);
+            guideAB.push([p[0], 0.022, p[1]]);
+          }
+          strokePolyline3D(guideAB, palette.guideDash, 1.5, [5, 5]);
+        }
+
+        // 3. NW acute 49° C-D corner painted gore marking
+        fillPoly3D(NW_GORE_POLY.map(p => [p[0], 0.024, p[1]]), 'rgba(248, 250, 252, 0.32)', '#ffffff', 1.5);
+
+        // 4. 3D Yellow Warning Sign (Biển cảnh báo rẽ / đảo phân luồng) next to D->A slip lane entry (as seen in photo!)
+        const warnPos = legPt('D', 20.5, LEGS.D.width * 0.5 + 1.15);
+        renderQueue.push({
+          depth: worldToCam(warnPos[0], 1.3, warnPos[1])[2],
+          draw: () => {
+            strokePolyline3D([[warnPos[0], 0, warnPos[1]], [warnPos[0], 2.1, warnPos[1]]], '#94a3b8', 2.2);
+            const hp = projectPoint(warnPos[0], 2.35, warnPos[1]);
+            if (!hp) return;
+            const r = Math.max(8, 0.48 * hp.scale);
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(hp.x, hp.y - r);
+            ctx.lineTo(hp.x + r * 0.92, hp.y + r * 0.72);
+            ctx.lineTo(hp.x - r * 0.92, hp.y + r * 0.72);
+            ctx.closePath();
+            ctx.fillStyle = '#facc15';
+            ctx.fill();
+            ctx.strokeStyle = '#dc2626';
+            ctx.lineWidth = 1.8;
+            ctx.stroke();
+            ctx.restore();
+          }
+        });
+      }
+
+      function drawSiteAndRoads(renderQueue) {
+        const grad = ctx.createLinearGradient(0, 0, 0, viewH);
+        grad.addColorStop(0, palette.skyTop);
+        grad.addColorStop(1, palette.skyBottom);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, viewW, viewH);
+
+        fillPoly3D([[-38, -0.03, -32], [38, -0.03, -32], [38, -0.03, 34], [-38, -0.03, 34]], palette.ground);
+
+        for (let x = -35; x <= 35; x += 5) strokePolyline3D([[x, -0.02, -32], [x, -0.02, 34]], palette.grid, 1);
+        for (let z = -30; z <= 30; z += 5) strokePolyline3D([[-38, -0.02, z], [38, -0.02, z]], palette.grid, 1);
+
+        if (state.showContext) {
+          // Green park lawn between Road D and UBND lot
+          const pA = legPt('D', 30.5, -LEGS.D.width * 0.5 - 0.6);
+          const pC = legPt('C', 19.5, LEGS.C.width * 0.5 + 0.6);
+          const parkPoly = [
+            ...curbCD.map(p => [p[0], 0.12, p[1]]),
+            [pA[0], 0.12, pA[1]],
+            [-27.5, 0.12, -21.0],
+            [pC[0], 0.12, pC[1]]
+          ];
+          fillPoly3D(parkPoly, palette.parkGrass, 'rgba(255,255,255,0.35)', 1.2);
+          strokePolyline3D([[-17.5, 0.14, -9.2], [-14.2, 0.14, -17.5]], 'rgba(248,250,252,0.65)', 2.2, [3, 2]);
+          strokePolyline3D([[-25.0, 0.14, -12.0], [-22.2, 0.14, -19.5]], 'rgba(248,250,252,0.65)', 2.2, [3, 2]);
+
+          // UBND xã parking courtyard above C
+          const ubndPoly = [
+            [-28.5, 0.01, -21.5], [-27.0, 0.01, -27.5], [11.5, 0.01, -26.5],
+            [13.5, 0.01, -20.0], [-3.0, 0.01, -18.5], [-9.5, 0.01, -19.0]
+          ];
+          fillPoly3D(ubndPoly, palette.ubndLot, 'rgba(248,250,252,0.28)', 1);
+          for (let px = -24; px <= -8; px += 2.2) {
+            strokePolyline3D([[px, 0.03, -21.0], [px + 0.6, 0.03, -19.2]], 'rgba(248,250,252,0.55)', 1);
+          }
+          for (let px = -1; px <= 10; px += 2.2) {
+            strokePolyline3D([[px, 0.03, -19.2], [px + 0.8, 0.03, -21.0]], 'rgba(248,250,252,0.55)', 1);
+          }
+
+          // Surrounding low-profile buildings safely set back outside all flared curbs
+          pushOrientedBoxFaces(renderQueue, -7.5, 0.1, -29.2, 0.98, 0.18, 9.5, 4.8, 1.6, '#cbd5e1', 0.88);
+          pushOrientedBoxFaces(renderQueue, -23.8, 0.1, 10.2, 0.92, 0.38, 11.5, 7.8, 1.4, '#9a5b42', 0.85);
+          pushOrientedBoxFaces(renderQueue, 7.2, 0.1, 9.2, 0.68, -0.73, 6.2, 4.5, 1.25, '#b45346', 0.82);
+          pushOrientedBoxFaces(renderQueue, 14.5, 0.1, 3.8, 0.88, -0.47, 6.8, 4.6, 1.25, '#47685c', 0.82);
+          pushOrientedBoxFaces(renderQueue, 22.5, 0.1, -0.5, 0.92, -0.39, 6.5, 4.6, 1.25, '#9f4a42', 0.82);
+          pushOrientedBoxFaces(renderQueue, 1.8, 0.1, 18.5, -0.24, 0.97, 6.5, 4.6, 1.25, '#a84b40', 0.82);
+          pushOrientedBoxFaces(renderQueue, 11.5, 0.1, -11.5, 0.92, -0.39, 6.0, 4.4, 1.2, '#7c4d45', 0.82);
+        }
+
+        // 4 straight approach asphalt strips
+        for (const k of LEG_KEYS) {
+          const L = LEGS[k], hw = L.width * 0.5;
+          const p0 = legPt(k, 4.0, hw), p1 = legPt(k, L.ext, hw);
+          const p2 = legPt(k, L.ext, -hw), p3 = legPt(k, 4.0, -hw);
+          fillPoly3D([[p0[0], 0, p0[1]], [p1[0], 0, p1[1]], [p2[0], 0, p2[1]], [p3[0], 0, p3[1]]], palette.asphalt);
+        }
+
+        // Central throat & flared D->A slip road asphalt
+        const exactPerimeter = [...curbAB, ...curbBC, ...curbCD, ...curbDA].map(p => [p[0], 0.003, p[1]]);
+        fillPoly3D(exactPerimeter, palette.asphalt);
+
+        if (state.mode === 'roundabout' || state.mode === 'roundaboutOnly') {
+          const [rcx, rcz] = state.mode === 'roundaboutOnly' ? ONLY_RAB_CENTER : RAB_CENTER;
+          const rAsphalt = state.mode === 'roundaboutOnly' ? 8.4 : 7.4;
+          const ringApron = [];
+          for (let i = 0; i < 36; i++) {
+            const a = (Math.PI * 2 * i) / 36;
+            ringApron.push([rcx + rAsphalt * Math.cos(a), 0.005, rcz + rAsphalt * Math.sin(a)]);
+          }
+          fillPoly3D(ringApron, palette.asphalt);
+        }
+
+        // White outer curb edge lines
+        for (const arc of [curbAB, curbBC, curbCD, curbDA]) {
+          strokePolyline3D(arc.map(p => [p[0], 0.03, p[1]]), 'rgba(226, 232, 240, 0.55)', 2.0);
+        }
+
+        // Center divider lines, stop bars & 2-way pavement arrows on all 4 legs
+        for (const k of LEG_KEYS) {
+          const L = LEGS[k];
+          const startR = k === 'D' ? 14.5 : (k === 'C' ? 11.4 : 15.0);
+
+          // Solid centerline (white channelizing divider on C mouth, yellow on main roads A, B, D)
+          const c0 = legPt(k, startR, 0), c1 = legPt(k, L.ext - 0.5, 0);
+          strokePolyline3D(
+            [[c0[0], 0.018, c0[1]], [c1[0], 0.018, c1[1]]],
+            k === 'C' ? palette.whiteMark : palette.centerLine,
+            2.0
+          );
+
+          // Stop / Yield line on inbound lane
+          // Note: On Road D when channelized, stop bar spans ONLY the main D->B / D->C lane (between centerline and NE edge of triangular island), leaving D->A slip lane open!
+          const maxLat = (k === 'D' && state.showChannelization) ? 3.25 : (L.width * 0.5 - 0.25);
+          const s0 = legPt(k, L.stopR, 0.2);
+          const s1 = legPt(k, L.stopR, maxLat);
+
+          if (state.mode === 'roundabout' || state.mode === 'roundaboutOnly') {
+            strokePolyline3D([[s0[0], 0.02, s0[1]], [s1[0], 0.02, s1[1]]], palette.whiteMark, 2.2, [4, 4]);
+          } else if (state.mode === 'signal3' || (state.mode === 'chanStopC' && k === 'C') || k === 'C') {
+            strokePolyline3D(
+              [[s0[0], 0.02, s0[1]], [s1[0], 0.02, s1[1]]],
+              (state.mode === 'chan2way' && k === 'C') ? 'rgba(248,250,252,0.6)' : palette.whiteMark,
+              k === 'C' ? 3.2 : 2.8
+            );
+          } else {
+            strokePolyline3D([[s0[0], 0.02, s0[1]], [s1[0], 0.02, s1[1]]], 'rgba(248,250,252,0.42)', 1.8, [5, 4]);
+          }
+
+          // Inbound & Outbound directional pavement arrows
+          const rArrow = L.ext - 4.8;
+          const inB = legPt(k, rArrow + 1.4, L.d), inT = legPt(k, rArrow - 0.4, L.d);
+          const inL = legPt(k, rArrow + 0.2, L.d - 0.42), inR = legPt(k, rArrow + 0.2, L.d + 0.42);
+          strokePolyline3D([[inB[0], 0.02, inB[1]], [inT[0], 0.02, inT[1]]], palette.whiteMark, 1.8);
+          fillPoly3D([[inT[0], 0.02, inT[1]], [inL[0], 0.02, inL[1]], [inR[0], 0.02, inR[1]]], palette.whiteMark);
+
+          const outB = legPt(k, rArrow - 0.4, -L.d), outT = legPt(k, rArrow + 1.4, -L.d);
+          const outL = legPt(k, rArrow + 0.8, -L.d - 0.42), outR = legPt(k, rArrow + 0.8, -L.d + 0.42);
+          strokePolyline3D([[outB[0], 0.02, outB[1]], [outT[0], 0.02, outT[1]]], palette.whiteMark, 1.8);
+          fillPoly3D([[outT[0], 0.02, outT[1]], [outL[0], 0.02, outL[1]], [outR[0], 0.02, outR[1]]], palette.whiteMark);
+        }
+
+        // Draw QCVN 41 Painted Triangular Channelizing Island + Guide Markings
+        drawChannelizationMarkings(renderQueue);
+
+        // Mode 2 (chanStopC): 3D Octagonal STOP Sign at Branch C mouth
+        if (state.mode === 'chanStopC') {
+          const sp = legPt('C', LEGS.C.stopR + 0.3, LEGS.C.width * 0.5 + 0.7);
+          renderQueue.push({
+            depth: worldToCam(sp[0], 1.5, sp[1])[2],
+            draw: () => {
+              strokePolyline3D([[sp[0], 0, sp[1]], [sp[0], 2.4, sp[1]]], '#cbd5e1', 2.6);
+              const head = projectPoint(sp[0], 2.6, sp[1]);
+              if (!head) return;
+              const r = Math.max(9, 0.52 * head.scale);
+              ctx.save();
+              ctx.beginPath();
+              for (let i = 0; i < 8; i++) {
+                const a = (Math.PI * 2 * i) / 8 + Math.PI / 8;
+                const px = head.x + r * Math.cos(a), py = head.y + r * Math.sin(a);
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+              }
+              ctx.closePath();
+              ctx.fillStyle = '#dc2626';
+              ctx.fill();
+              ctx.strokeStyle = '#ffffff';
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+              ctx.fillStyle = '#ffffff';
+              ctx.font = '700 12px sans-serif';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('STOP', head.x, head.y + 0.5);
+              ctx.restore();
+            }
+          });
+        }
+
+        // Mode 3 & 4: 3D Central Circular Roundabout Island O (Đảo giao thông vòng xuyến tròn O)
+        if (state.mode === 'roundabout' || state.mode === 'roundaboutOnly') {
+          const isOnly = state.mode === 'roundaboutOnly';
+          const [ox, oz] = isOnly ? ONLY_RAB_CENTER : RAB_CENTER;
+          const apronR = isOnly ? 3.75 : 2.95;
+          const islandR = isOnly ? 3.05 : 2.30;
+          const islandH = isOnly ? 0.30 : 0.28;
+          const apron = [];
+          for (let i = 0; i < 32; i++) {
+            const a = (Math.PI * 2 * i) / 32;
+            apron.push([ox + apronR * Math.cos(a), 0.03, oz + apronR * Math.sin(a)]);
+          }
+          fillPoly3D(apron, '#b45309', 'rgba(255,255,255,0.55)', 1.3);
+
+          // Dashed circulatory lane guide circle around the truck apron
+          const guideRing = [];
+          for (let i = 0; i <= 40; i++) {
+            const a = (Math.PI * 2 * i) / 40;
+            guideRing.push([ox + (apronR + 0.25) * Math.cos(a), 0.022, oz + (apronR + 0.25) * Math.sin(a)]);
+          }
+          strokePolyline3D(guideRing, palette.guideDash, 1.4, [4, 4]);
+
+          const N = 28, segs = [];
+          for (let i = 0; i < N; i++) {
+            const a0 = (Math.PI * 2 * i) / N, a1 = (Math.PI * 2 * (i + 1)) / N;
+            const x0 = ox + islandR * Math.cos(a0), z0 = oz + islandR * Math.sin(a0);
+            const x1 = ox + islandR * Math.cos(a1), z1 = oz + islandR * Math.sin(a1);
+            segs.push({
+              depth: worldToCam((x0 + x1) * 0.5, islandH * 0.5, (z0 + z1) * 0.5)[2],
+              verts: [[x0, 0.03, z0], [x1, 0.03, z1], [x1, islandH, z1], [x0, islandH, z0]],
+              even: i % 2 === 0
+            });
+          }
+          segs.sort((a, b) => b.depth - a.depth);
+          for (const s of segs) fillPoly3D(s.verts, s.even ? '#f8fafc' : '#ef4444');
+
+          const top = [];
+          for (let i = 0; i < N; i++) {
+            const a = (Math.PI * 2 * i) / N;
+            top.push([ox + islandR * Math.cos(a), islandH, oz + islandR * Math.sin(a)]);
+          }
+          fillPoly3D(top, '#16a34a', '#bbf7d0', 1.3);
+        }
+      }
+
+      // ==================== DRAW 12 TRAFFIC STREAM RIBBONS ====================
+      function drawTrafficStreams(timeSec) {
+        const activeConflict = state.hoveredConflict || state.selectedConflict;
+        const spotStreams = getSpotlightStreams();
+        const highlightSet = activeConflict ? new Set(activeConflict.streams) : spotStreams;
+
+        for (const st of streamList) {
+          if (!isStreamVisibleByFilter(st)) continue;
+          const green = isStreamGreen(st.id);
+          const isHi = highlightSet ? highlightSet.has(st.id) : false;
+
+          let alpha = 0.72, width = 2.3;
+          if (highlightSet) {
+            if (isHi) { alpha = 1.0; width = 4.4; }
+            else { alpha = 0.13; width = 1.5; }
+          } else if (!green) {
+            alpha = 0.16; width = 1.5;
+          }
+
+          const path = getStreamActivePath(st);
+          const yRib = isHi ? 0.12 : 0.06;
+          const pts3D = path.pts.map(p => [p[0], yRib, p[1]]);
+
+          ctx.save();
+          if (isHi) {
+            ctx.globalAlpha = 0.30;
+            strokePolyline3D(pts3D, st.color, width + 5);
+          }
+          ctx.globalAlpha = alpha;
+          strokePolyline3D(pts3D, st.color, width);
+
+          if (green && (!highlightSet || isHi)) {
+            const spacing = 7.0;
+            const off = (timeSec * 4.4) % spacing;
+            for (let d = off; d < path.total - 1.2; d += spacing) {
+              const s = samplePathAtDist(path, d);
+              const rx = -s.dirZ, rz = s.dirX;
+              fillPoly3D([
+                [s.x + s.dirX * 0.45, yRib + 0.02, s.z + s.dirZ * 0.45],
+                [s.x - s.dirX * 0.26 - rx * 0.28, yRib + 0.02, s.z - s.dirZ * 0.26 - rz * 0.28],
+                [s.x - s.dirX * 0.26 + rx * 0.28, yRib + 0.02, s.z - s.dirZ * 0.26 + rz * 0.28]
+              ], '#ffffff');
+            }
+          }
+          ctx.restore();
+        }
+      }
+
+      // ==================== 3D CONFLICT CRYSTALS, VEHICLES & SIGNALS ====================
+      const CONFLICT_META = {
+        crossing: { color: '#ef4444', height: 1.75, label: 'Giao cắt (Cắt dòng)' },
+        merging:  { color: '#f97316', height: 1.10, label: 'Nhập dòng' },
+        diverging:{ color: '#eab308', height: 0.70, label: 'Tách dòng' }
+      };
+
+      function pushConflictCrystal(queue, c, isActive, isFocused, timeSec, hitTargets) {
+        const meta = CONFLICT_META[c.type];
+        const pulse = 0.5 + 0.5 * Math.sin(timeSec * 4.2 + c.x * 0.6 + c.z * 0.5);
+        const yCenter = meta.height + (isFocused ? 0.30 : 0) + (isActive ? pulse * 0.08 : 0);
+        const r = isFocused ? 0.48 : 0.34;
+
+        const baseProj = projectPoint(c.x, 0.05, c.z);
+        const topProj = projectPoint(c.x, yCenter, c.z);
+        if (topProj) {
+          hitTargets.push({
+            conflict: c,
+            sx: topProj.x, sy: topProj.y,
+            bx: baseProj ? baseProj.x : topProj.x,
+            by: baseProj ? baseProj.y : topProj.y,
+            radius: Math.max(14, r * topProj.scale * 1.45)
+          });
+        }
+
+        const depth = worldToCam(c.x, yCenter * 0.5, c.z)[2];
+        queue.push({
+          depth: depth + 0.15,
+          draw: () => {
+            if (!isActive && !isFocused) {
+              strokePolyline3D([[c.x, 0.04, c.z], [c.x, yCenter - r, c.z]], palette.ghostBeacon, 1.4, [3, 3]);
+              return;
+            }
+            const ringR = (isFocused ? 0.88 : 0.56) + pulse * 0.18;
+            const ring = [];
+            for (let i = 0; i <= 18; i++) {
+              const a = (Math.PI * 2 * i) / 18;
+              ring.push([c.x + ringR * Math.cos(a), 0.04, c.z + ringR * Math.sin(a)]);
+            }
+            ctx.save();
+            ctx.globalAlpha = isFocused ? 0.55 : 0.28;
+            fillPoly3D(ring, meta.color);
+            ctx.globalAlpha = isFocused ? 1.0 : 0.85;
+            strokePolyline3D(ring, meta.color, isFocused ? 2.2 : 1.4);
+            strokePolyline3D([[c.x, 0.04, c.z], [c.x, yCenter - r * 0.85, c.z]], meta.color, isFocused ? 3.2 : 2.0);
+            ctx.restore();
+          }
+        });
+
+        if (!isActive && !isFocused) {
+          queue.push({
+            depth,
+            draw: () => {
+              if (!topProj) return;
+              ctx.save();
+              ctx.beginPath();
+              ctx.arc(topProj.x, topProj.y, 4, 0, Math.PI * 2);
+              ctx.fillStyle = palette.ghostBeacon;
+              ctx.fill();
+              ctx.restore();
+            }
+          });
+          return;
+        }
+
+        const spin = timeSec * (isFocused ? 2.2 : 1.1) + (c.x + c.z);
+        const cs = Math.cos(spin), sn = Math.sin(spin);
+        const rotY = (lx, ly, lz) => [c.x + lx * cs - lz * sn, yCenter + ly, c.z + lx * sn + lz * cs];
+
+        if (c.type === 'crossing') {
+          const top = [c.x, yCenter + r * 1.25, c.z];
+          const bot = [c.x, yCenter - r * 1.25, c.z];
+          const eq = [rotY(r, 0, 0), rotY(0, 0, -r), rotY(-r, 0, 0), rotY(0, 0, r)];
+          const tris = [
+            [top, eq[3], eq[0]], [top, eq[0], eq[1]], [top, eq[1], eq[2]], [top, eq[2], eq[3]],
+            [bot, eq[0], eq[3]], [bot, eq[1], eq[0]], [bot, eq[2], eq[1]], [bot, eq[3], eq[2]]
+          ];
+          for (const fv of tris) {
+            const n = faceNormal(fv[0], fv[1], fv[2]);
+            const mx = (fv[0][0] + fv[1][0] + fv[2][0]) / 3;
+            const my = (fv[0][1] + fv[1][1] + fv[2][1]) / 3;
+            const mz = (fv[0][2] + fv[1][2] + fv[2][2]) / 3;
+            if (n[0] * (cam.pos[0] - mx) + n[1] * (cam.pos[1] - my) + n[2] * (cam.pos[2] - mz) <= 0) continue;
+            const dotL = Math.max(0, n[0] * LIGHT_DIR[0] + n[1] * LIGHT_DIR[1] + n[2] * LIGHT_DIR[2]);
+            queue.push({
+              depth: worldToCam(mx, my, mz)[2],
+              draw: () => fillPoly3D(fv, shadeHex(meta.color, 0.68 + 0.45 * dotL), isFocused ? '#ffffff' : 'rgba(255,255,255,0.45)', isFocused ? 1.4 : 0.7)
+            });
+          }
+        } else if (c.type === 'merging') {
+          const apex = [c.x, yCenter + r * 1.15, c.z];
+          const b = [
+            rotY(r * 0.9, -r * 0.8, r * 0.9),
+            rotY(r * 0.9, -r * 0.8, -r * 0.9),
+            rotY(-r * 0.9, -r * 0.8, -r * 0.9),
+            rotY(-r * 0.9, -r * 0.8, r * 0.9)
+          ];
+          const faces = [[apex, b[0], b[1]], [apex, b[1], b[2]], [apex, b[2], b[3]], [apex, b[3], b[0]], [b[3], b[2], b[1], b[0]]];
+          for (const fv of faces) {
+            const n = faceNormal(fv[0], fv[1], fv[2]);
+            const mx = (fv[0][0] + fv[1][0] + fv[2][0]) / 3;
+            const my = (fv[0][1] + fv[1][1] + fv[2][1]) / 3;
+            const mz = (fv[0][2] + fv[1][2] + fv[2][2]) / 3;
+            if (n[0] * (cam.pos[0] - mx) + n[1] * (cam.pos[1] - my) + n[2] * (cam.pos[2] - mz) <= 0) continue;
+            const dotL = Math.max(0, n[0] * LIGHT_DIR[0] + n[1] * LIGHT_DIR[1] + n[2] * LIGHT_DIR[2]);
+            queue.push({
+              depth: worldToCam(mx, my, mz)[2],
+              draw: () => fillPoly3D(fv, shadeHex(meta.color, 0.65 + 0.45 * dotL), isFocused ? '#ffffff' : 'rgba(255,255,255,0.4)', isFocused ? 1.4 : 0.7)
+            });
+          }
+        } else {
+          const s = r * 1.45;
+          pushOrientedBoxFaces(queue, c.x, yCenter - s * 0.5, c.z, cs, sn, s, s, s, meta.color, 1);
+        }
+      }
+
+      function pushSignalPoles(queue) {
+        if (state.mode !== 'signal3') return;
+        const p = SIGNAL3_PHASES[state.phaseIndex % SIGNAL3_PHASES.length];
+        for (const k of LEG_KEYS) {
+          const L = LEGS[k];
+          const baseLat = (k === 'D' && state.showChannelization) ? -L.width * 0.5 - 0.75 : L.width * 0.5 + 0.75;
+          const base = legPt(k, L.stopR - 0.3, baseLat);
+          const arm = legPt(k, L.stopR - 0.3, L.d);
+          const poleH = 4.2;
+          const isGreen = p.greenBranches.has(k);
+          queue.push({
+            depth: worldToCam(base[0], poleH * 0.5, base[1])[2],
+            draw: () => {
+              strokePolyline3D([[base[0], 0.1, base[1]], [base[0], poleH, base[1]], [arm[0], poleH, arm[1]]], '#94a3b8', 2.8);
+              const hp = projectPoint(arm[0], poleH, arm[1]);
+              if (!hp) return;
+              const r = Math.max(4.5, 0.28 * hp.scale);
+              ctx.save();
+              ctx.fillStyle = '#0f172a';
+              ctx.strokeStyle = '#64748b';
+              ctx.lineWidth = 1;
+              ctx.beginPath();
+              ctx.roundRect(hp.x - r * 1.35, hp.y - r * 2.5, r * 2.7, r * 5.0, r);
+              ctx.fill();
+              ctx.stroke();
+              ctx.beginPath();
+              ctx.arc(hp.x, hp.y - r * 1.3, r * 0.8, 0, Math.PI * 2);
+              ctx.fillStyle = !isGreen ? '#ef4444' : 'rgba(239,68,68,0.22)';
+              ctx.fill();
+              ctx.beginPath();
+              ctx.arc(hp.x, hp.y + r * 1.3, r * 0.8, 0, Math.PI * 2);
+              ctx.fillStyle = isGreen ? '#22c55e' : 'rgba(34,197,94,0.2)';
+              ctx.fill();
+              ctx.restore();
+            }
+          });
+        }
+      }
+
+      function pushVehiclesToQueue(queue, timeSec) {
+        const activeConflict = state.hoveredConflict || state.selectedConflict;
+        const spotStreams = getSpotlightStreams();
+        const hiSet = activeConflict ? new Set(activeConflict.streams) : spotStreams;
+        const blink = Math.floor(timeSec * 3.6) % 2 === 0;
+
+        for (const v of vehicles) {
+          const st = streams[v.streamId];
+          if (!isStreamVisibleByFilter(st)) continue;
+          const path = getStreamActivePath(st);
+          const s = samplePathAtDist(path, v.frac * path.total);
+          const alpha = hiSet && !hiSet.has(st.id) ? 0.24 : 1.0;
+
+          pushOrientedBoxFaces(queue, s.x, 0.14, s.z, s.dirX, s.dirZ, v.length, v.width, v.height * 0.52, st.color, alpha);
+          pushOrientedBoxFaces(
+            queue,
+            s.x - s.dirX * 0.16,
+            0.14 + v.height * 0.52,
+            s.z - s.dirZ * 0.16,
+            s.dirX, s.dirZ,
+            v.length * 0.54, v.width * 0.82, v.height * 0.44,
+            '#e2e8f0',
+            alpha
+          );
+
+          if (st.move !== 'T' && blink && alpha > 0.5) {
+            const rx = -s.dirZ, rz = s.dirX;
+            const side = st.move === 'R' ? 1 : -1;
+            const fx = s.x + s.dirX * (v.length * 0.5) + rx * (v.width * 0.44 * side);
+            const fz = s.z + s.dirZ * (v.length * 0.5) + rz * (v.width * 0.44 * side);
+            const lp = projectPoint(fx, 0.45, fz);
+            if (lp) {
+              queue.push({
+                depth: lp.z - 0.05,
+                draw: () => {
+                  ctx.save();
+                  ctx.beginPath();
+                  ctx.arc(lp.x, lp.y, Math.max(2.5, 0.18 * lp.scale), 0, Math.PI * 2);
+                  ctx.fillStyle = '#fbbf24';
+                  ctx.fill();
+                  ctx.restore();
+                }
+              });
+            }
+          }
+        }
+      }
+
+      function drawBranchLabelsAndHUD(activeConflict) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        // Prominent A, B, C, D Branch Labels
+        for (const k of LEG_KEYS) {
+          const L = LEGS[k];
+          const pos = legPt(k, L.ext - 2.0, 0);
+          const p = projectPoint(pos[0], 0.9, pos[1]);
+          if (!p) continue;
+          ctx.font = '700 13px sans-serif';
+          const tw = ctx.measureText(L.badge).width + 18, th = 25;
+          ctx.fillStyle = palette.labelBg;
+          ctx.strokeStyle = '#eab308';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.roundRect(p.x - tw * 0.5, p.y - th * 0.5, tw, th, 7);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = palette.labelText;
+          ctx.fillText(L.badge, p.x, p.y + 0.5);
+        }
+
+        // Floating Callout Tag on the Painted Triangular Channelizing Island
+        if (state.showChannelization && !activeConflict) {
+          const ip = projectPoint(-8.4, 0.45, 3.2);
+          if (ip) {
+            const label = 'Đảo tam giác sơn phân luồng';
+            ctx.font = '600 12px sans-serif';
+            const tw = ctx.measureText(label).width + 14;
+            ctx.fillStyle = palette.labelBg;
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.roundRect(ip.x - tw * 0.5, ip.y - 11, tw, 22, 6);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = palette.labelText;
+            ctx.fillText(label, ip.x, ip.y + 0.5);
+          }
+        }
+
+        // Floating Callout Tag on the Circular Roundabout Island O
+        if ((state.mode === 'roundaboutOnly' || state.mode === 'roundabout') && !activeConflict) {
+          const [rcx, rcz] = state.mode === 'roundaboutOnly' ? ONLY_RAB_CENTER : RAB_CENTER;
+          const rp = projectPoint(rcx, 0.65, rcz);
+          if (rp) {
+            const label = 'Đảo vòng xuyến tròn O';
+            ctx.font = '600 12px sans-serif';
+            const tw = ctx.measureText(label).width + 14;
+            ctx.fillStyle = palette.labelBg;
+            ctx.strokeStyle = '#22c55e';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.roundRect(rp.x - tw * 0.5, rp.y - 11, tw, 22, 6);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = palette.labelText;
+            ctx.fillText(label, rp.x, rp.y + 0.5);
+          }
+        }
+
+        if (state.showContext && !activeConflict) {
+          const landmarks = [
+            { text: 'Sân & Bãi đỗ UBND xã', x: -7.5, y: 1.9, z: -23.5 },
+            { text: 'Bãi cỏ công viên', x: -16.5, y: 0.7, z: -13.5 }
+          ];
+          ctx.font = '500 12px sans-serif';
+          for (const lm of landmarks) {
+            const p = projectPoint(lm.x, lm.y, lm.z);
+            if (!p) continue;
+            const tw = ctx.measureText(lm.text).width + 12;
+            ctx.fillStyle = palette.labelBg;
+            ctx.strokeStyle = palette.labelBorder;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(p.x - tw * 0.5, p.y - 10, tw, 20, 5);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = palette.labelText;
+            ctx.fillText(lm.text, p.x, p.y + 0.5);
+          }
+        }
+
+        if (activeConflict) {
+          const meta = CONFLICT_META[activeConflict.type];
+          const p = projectPoint(activeConflict.x, meta.height + 0.7, activeConflict.z);
+          if (p) {
+            ctx.font = '600 12px sans-serif';
+            const text = `${activeConflict.title} (${activeConflict.angle})`;
+            const tw = Math.min(viewW - 24, ctx.measureText(text).width + 20), th = 26;
+            const bx = Math.max(10, Math.min(viewW - tw - 10, p.x - tw * 0.5));
+            const by = Math.max(10, p.y - th - 8);
+            ctx.fillStyle = palette.labelBg;
+            ctx.strokeStyle = meta.color;
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, tw, th, 7);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = palette.labelText;
+            ctx.fillText(text, bx + tw * 0.5, by + th * 0.5 + 0.5, tw - 12);
+          }
+        }
+        ctx.restore();
+      }
+
+      // ==================== POINTER & TOUCH CONTROLS ====================
+      let screenHitTargets = [];
+      let isDragging = false, dragMoved = false, dragBtn = 0, lastX = 0, lastY = 0, pinch0 = 0;
+
+      function pickConflictAt(mx, my) {
+        let best = null, bestD = 24;
+        for (const t of screenHitTargets) {
+          const d = Math.min(Math.hypot(mx - t.sx, my - t.sy), Math.hypot(mx - t.bx, my - t.by));
+          if (d < Math.max(t.radius, 16) && d < bestD) {
+            bestD = d;
+            best = t.conflict;
+          }
+        }
+        return best;
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        isDragging = true; dragMoved = false; dragBtn = e.button;
+        lastX = e.clientX; lastY = e.clientY;
+        state.autoRotate = false;
+        updateToolbarStates();
+        canvas.setPointerCapture(e.pointerId);
+      });
+
+      canvas.addEventListener('pointermove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+        if (!isDragging) {
+          const picked = pickConflictAt(mx, my);
+          if (picked !== state.hoveredConflict) {
+            state.hoveredConflict = picked;
+            canvas.style.cursor = picked ? 'pointer' : 'grab';
+            renderInspector();
+          }
+          return;
+        }
+        const dx = e.clientX - lastX, dy = e.clientY - lastY;
+        if (Math.hypot(dx, dy) > 3) dragMoved = true;
+        lastX = e.clientX; lastY = e.clientY;
+
+        if (dragBtn === 2 || e.shiftKey) {
+          const ps = cam.dist * 0.0018;
+          cam.targetTx -= (cam.right[0] * dx - cam.up[0] * dy) * ps;
+          cam.targetTz -= (cam.right[2] * dx - cam.up[2] * dy) * ps;
+        } else {
+          cam.targetYaw -= dx * 0.0075;
+          cam.targetPitch = Math.max(0.24, Math.min(1.53, cam.targetPitch + dy * 0.0065));
+        }
+      });
+
+      canvas.addEventListener('pointerup', (e) => {
+        if (!isDragging) return;
+        isDragging = false;
+        if (!dragMoved) {
+          const rect = canvas.getBoundingClientRect();
+          state.selectedConflict = pickConflictAt(e.clientX - rect.left, e.clientY - rect.top);
+          state.spotlight = null;
+          updateSpotChipStyles();
+          renderInspector();
+        }
+      });
+
+      canvas.addEventListener('contextmenu', e => e.preventDefault());
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        cam.targetDist = Math.max(18, Math.min(72, cam.targetDist * (1 + e.deltaY * 0.001)));
+      }, { passive: false });
+
+      canvas.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2) {
+          pinch0 = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+        }
+      }, { passive: true });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && pinch0 > 0) {
+          const d = Math.hypot(
+            e.touches[0].clientX - e.touches[1].clientX,
+            e.touches[0].clientY - e.touches[1].clientY
+          );
+          cam.targetDist = Math.max(18, Math.min(72, cam.targetDist * (pinch0 / (d || 1))));
+          pinch0 = d;
+        }
+      }, { passive: true });
+
+      // ==================== UI SYNCHRONIZATION & INSPECTOR ====================
+      function updateChannelButtonStyle() {
+        const btn = document.getElementById('btnToggleChannel');
+        btn.textContent = `Vạch kênh hóa: ${state.showChannelization ? 'Bật' : 'Ẩn'}`;
+        btn.className = state.showChannelization
+          ? 'text-xs px-2.5 py-1.5 rounded-lg border border-[var(--primary)] bg-[var(--primary)] text-[var(--primary-foreground)] font-medium transition cursor-pointer'
+          : 'text-xs px-2.5 py-1.5 rounded-lg border border-[var(--border)] hover:bg-[var(--secondary)] text-[var(--foreground)] transition cursor-pointer';
+      }
+
+      function updateStatsAndUI() {
+        const pool = getCurrentConflictPool();
+        let cCross = 0, cMerge = 0, cDiv = 0;
+        for (const c of pool) {
+          if (!isConflictActiveInPhase(c)) continue;
+          if (!isConflictMatchesFilter(c)) continue;
+          if (c.type === 'crossing') cCross++;
+          else if (c.type === 'merging') cMerge++;
+          else if (c.type === 'diverging') cDiv++;
+        }
+
+        const shown =
+          (state.typeEnabled.crossing ? cCross : 0) +
+          (state.typeEnabled.merging ? cMerge : 0) +
+          (state.typeEnabled.diverging ? cDiv : 0);
+
+        document.getElementById('statTotal').textContent = shown;
+        document.getElementById('statTotalSub').textContent =
+          state.mode === 'signal3' ? '/ 32 điểm (đang hoạt động ở pha này)' : 'điểm xung đột';
+        document.getElementById('statCrossing').textContent = cCross;
+        document.getElementById('statMerging').textContent = cMerge;
+        document.getElementById('statDiverging').textContent = cDiv;
+
+        for (const [t, bId, fId] of [
+          ['crossing', 'badgeCrossing', 'filterCrossing'],
+          ['merging', 'badgeMerging', 'filterMerging'],
+          ['diverging', 'badgeDiverging', 'filterDiverging']
+        ]) {
+          const on = state.typeEnabled[t];
+          document.getElementById(bId).textContent = on ? 'Bật' : 'Ẩn';
+          document.getElementById(fId).style.opacity = on ? '1' : '0.48';
+        }
+
+        document.querySelectorAll('.mode-btn').forEach(btn => {
+          const active = btn.dataset.mode === state.mode;
+          btn.className = `mode-btn shrink-0 text-xs font-medium px-3 py-1.5 rounded-lg border transition cursor-pointer ${
+            active
+              ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+              : 'bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--secondary)]'
+          }`;
+        });
+
+        document.querySelectorAll('#compareTableBody tr').forEach(tr => {
+          const active = tr.dataset.switch === state.mode;
+          tr.style.fontWeight = active ? '600' : '400';
+          tr.className = `cursor-pointer transition ${active ? 'bg-[var(--secondary)]' : 'hover:bg-[var(--secondary)]/50'}`;
+        });
+
+        const banner = document.getElementById('phaseBanner');
+        if (state.mode === 'signal3') {
+          banner.classList.remove('hidden');
+          const p = SIGNAL3_PHASES[state.phaseIndex % SIGNAL3_PHASES.length];
+          document.getElementById('phaseTitle').textContent = p.name;
+          document.getElementById('phaseDesc').textContent = `— ${p.desc}`;
+          document.getElementById('btnAutoPhase').textContent = `Tự chuyển pha: ${state.autoPhase ? 'Bật' : 'Tắt'}`;
+        } else {
+          banner.classList.add('hidden');
+        }
+
+        updateChannelButtonStyle();
+      }
+
+      function renderInspector() {
+        const container = document.getElementById('inspectorBody');
+        const btnClear = document.getElementById('btnClearSelection');
+        const active = state.hoveredConflict || state.selectedConflict;
+
+        if (state.selectedConflict || state.spotlight) btnClear.classList.remove('hidden');
+        else btnClear.classList.add('hidden');
+
+        if (active) {
+          const meta = CONFLICT_META[active.type];
+          const stA = streams[active.streams[0]];
+          const stB = streams[active.streams[1]];
+          const inPhase = isConflictActiveInPhase(active);
+
+          const badgeCls =
+            active.type === 'crossing' ? 'bg-red-500/15 text-red-500 border-red-500/30' :
+            active.type === 'merging'  ? 'bg-orange-500/15 text-orange-500 border-orange-500/30' :
+                                         'bg-yellow-500/15 text-yellow-500 border-yellow-500/30';
+
+          container.innerHTML = `
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-semibold px-2 py-0.5 rounded border ${badgeCls}">${meta.label}</span>
+              <span class="text-xs px-2 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)]">Góc xung đột: ${active.angle}</span>
+              ${!inPhase ? '<span class="text-xs px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-500 font-medium">Đã khóa ở pha này</span>' : ''}
+            </div>
+            <div class="text-sm font-semibold leading-snug">${active.title}</div>
+            <div class="bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5 space-y-1.5 text-xs">
+              <div class="text-[var(--muted-foreground)] font-medium">Hai luồng xe 2 chiều xung đột:</div>
+              <div class="flex items-center gap-2">
+                <span class="inline-block w-2.5 h-2.5 rounded-full shrink-0" style="background:${stA ? stA.color : '#38bdf8'}"></span>
+                <span class="font-medium">${stA ? stA.desc : active.streams[0]}</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="inline-block w-2.5 h-2.5 rounded-full shrink-0" style="background:${stB ? stB.color : '#c084fc'}"></span>
+                <span class="font-medium">${stB ? stB.desc : active.streams[1]}</span>
+              </div>
+            </div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${active.riskDesc}</p>
+            <div class="text-xs bg-[var(--secondary)]/50 border border-[var(--card-border)] rounded-lg p-2 leading-relaxed">
+              <strong class="text-[var(--foreground)]">Giải pháp kỹ thuật:</strong> ${active.solution}
+            </div>
+          `;
+          return;
+        }
+
+        if (state.spotlight === 'DA_island') {
+          container.innerHTML = `
+            <div class="text-sm font-semibold text-emerald-500">Đảo tam giác sơn phân luồng (Vạch 4.2 QCVN 41)</div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+              • <strong class="text-[var(--foreground)]">Cạnh Tây-Nam (rãnh ngoài đảo):</strong> Dẫn hướng riêng xe rẽ phải <strong>D → A</strong> tách sớm và nhập dòng qua vạch tam giác nhường đường.<br/>
+              • <strong class="text-[var(--foreground)]">Cạnh Đông-Bắc:</strong> Giữ luồng <strong>D → B</strong> và <strong>D → C</strong> đi thẳng gọn vào cổ nút.<br/>
+              • <strong class="text-[var(--foreground)]">Cạnh phía Đông:</strong> Ngăn luồng <strong>C → A, B → A, A → D</strong> lấn sang vùng vạt góc Tây-Nam.
+            </p>
+          `;
+          return;
+        }
+
+        if (state.spotlight === 'BA_cuts') {
+          container.innerHTML = `
+            <div class="text-sm font-semibold text-red-500">Điểm nóng số 1: Luồng B → A cắt chéo 4 luồng xe</div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+              Do trục chính 7,5m (A ↔ B) uốn cong về phía Đông-Nam, luồng xe từ <strong class="text-[var(--foreground)]">B → A</strong> đóng vai trò hình học như một luồng rẽ trái cắt trực tiếp qua <strong>D→B, A→C, A→D, C→B</strong>.
+            </p>
+          `;
+          return;
+        }
+
+        if (state.mode === 'roundaboutOnly') {
+          container.innerHTML = `
+            <div class="text-sm font-semibold text-emerald-500">Chỉ có Đảo vòng xuyến tròn O (8 điểm — 0 cắt dòng)</div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+              Phương án <strong>không dùng đảo tam giác sơn</strong> mà chỉ đặt duy nhất <strong>Đảo giao thông vòng xuyến tròn O</strong> (bán kính đảo cứng 3,05m + vành chịu tải 3,75m) tại tâm nút. Toàn bộ 12 luồng xe từ 4 nhánh 2 chiều <strong>A, B, C, D</strong> (kể cả D → A) đều lưu thông ngược chiều kim đồng hồ quanh đảo tròn, giúp <strong>triệt tiêu 100% điểm giao cắt</strong>, chỉ còn <strong>4 điểm nhập dòng và 4 điểm tách dòng</strong> tốc độ thấp.
+            </p>
+          `;
+          return;
+        }
+
+        if (state.mode === 'roundabout') {
+          container.innerHTML = `
+            <div class="text-sm font-semibold text-emerald-500">Đảo tam giác kênh hóa + Vòng xuyến O (10 điểm — 0 cắt)</div>
+            <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+              Kết hợp <strong>Đảo tam giác sơn phân luồng</strong> (cho phép xe rẽ phải <strong>D → A</strong> đi theo rãnh riêng không cần vào xuyến) với <strong>Đảo tròn O</strong> tại tâm nút giúp xóa bỏ hoàn toàn 16 điểm cắt dòng trực diện.
+            </p>
+          `;
+          return;
+        }
+
+        container.innerHTML = `
+          <div class="text-sm font-semibold">Kênh hóa Đảo tam giác trên nút giao 4 nhánh 2 chiều</div>
+          <ul class="text-xs space-y-1.5 text-[var(--muted-foreground)] leading-relaxed">
+            <li><strong class="text-emerald-500">• Đảo tam giác sơn vạch chéo (Vạch 4.2):</strong> Phân tách rạch ròi làn rẽ phải <strong>D → A</strong> với các luồng đi vào tâm nút, toàn bộ xe chạy ôm sát rãnh kênh hóa ngoài đảo.</li>
+            <li><strong class="text-red-500">• 16 điểm Giao cắt (Kim cương đỏ cao 1.75m):</strong> Tập trung gọn trong vùng trung tâm nút phía Đông của đảo tam giác.</li>
+            <li><strong class="text-orange-500">• 8 điểm Nhập & 8 điểm Tách:</strong> Được cố định vị trí rõ ràng tại các mũi đảo sơn dẫn hướng.</li>
+          </ul>
+        `;
+      }
+
+      function setMode(m) {
+        state.mode = m;
+        // In pure circular roundabout mode, turn off the painted triangular island; in channelized modes, turn it on!
+        state.showChannelization = (m !== 'roundaboutOnly');
+        state.phaseIndex = 0;
+        state.phaseTimer = 0;
+        state.selectedConflict = null;
+        state.hoveredConflict = null;
+        state.spotlight = null;
+        updateSpotChipStyles();
+        updateStatsAndUI();
+        renderInspector();
+      }
+
+      function updateToolbarStates() {
+        document.getElementById('btnAutoRotate').className = `px-2 py-1 rounded-md border cursor-pointer ${
+          state.autoRotate
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'border-[var(--border)] hover:bg-[var(--secondary)]'
+        }`;
+      }
+
+      function updateSpotChipStyles() {
+        document.querySelectorAll('.spot-btn').forEach(b => {
+          const on = b.dataset.spot === state.spotlight;
+          b.className = `spot-btn text-xs px-2 py-1 rounded-md border cursor-pointer transition ${
+            on
+              ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+              : 'border-[var(--border)] hover:bg-[var(--secondary)]'
+          }`;
+        });
+      }
+
+      // Bind UI Events
+      document.querySelectorAll('.mode-btn').forEach(b => b.addEventListener('click', () => setMode(b.dataset.mode)));
+      document.querySelectorAll('#compareTableBody tr').forEach(tr => tr.addEventListener('click', () => setMode(tr.dataset.switch)));
+
+      document.getElementById('btnToggleChannel').addEventListener('click', () => {
+        if (state.mode === 'roundaboutOnly') {
+          setMode('roundabout');
+          return;
+        }
+        if (state.mode === 'roundabout') {
+          setMode('roundaboutOnly');
+          return;
+        }
+        state.showChannelization = !state.showChannelization;
+        state.selectedConflict = null;
+        state.hoveredConflict = null;
+        updateStatsAndUI();
+        renderInspector();
+      });
+
+      document.querySelectorAll('.type-filter').forEach(b => {
+        b.addEventListener('click', () => {
+          const t = b.dataset.type;
+          state.typeEnabled[t] = !state.typeEnabled[t];
+          updateStatsAndUI();
+        });
+      });
+
+      document.getElementById('selBranchFilter').addEventListener('change', e => {
+        state.branchFilter = e.target.value;
+        updateStatsAndUI();
+      });
+
+      document.getElementById('selMoveFilter').addEventListener('change', e => {
+        state.moveFilter = e.target.value;
+        updateStatsAndUI();
+      });
+
+      document.querySelectorAll('.cam-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          state.autoRotate = false;
+          updateToolbarStates();
+          if (b.dataset.cam === 'iso') {
+            cam.targetTx = -1.5; cam.targetTy = 0; cam.targetTz = -0.5;
+            cam.targetYaw = 0.08; cam.targetPitch = 0.92; cam.targetDist = 43.0;
+          } else if (b.dataset.cam === 'flycam') {
+            cam.targetTx = -1.5; cam.targetTy = 0; cam.targetTz = -1.0;
+            cam.targetYaw = 0.0; cam.targetPitch = 1.53; cam.targetDist = 47.0;
+          } else if (b.dataset.cam === 'island') {
+            if (state.mode === 'roundaboutOnly' || state.mode === 'roundabout') {
+              const [rcx, rcz] = state.mode === 'roundaboutOnly' ? ONLY_RAB_CENTER : [-3.5, 1.0];
+              cam.targetTx = rcx; cam.targetTy = 0; cam.targetTz = rcz;
+              cam.targetYaw = 0.08; cam.targetPitch = 0.78; cam.targetDist = state.mode === 'roundaboutOnly' ? 23.0 : 28.0;
+            } else {
+              // Zoom close-up onto the painted triangular channelizing island & D->A slip lane!
+              cam.targetTx = -8.5; cam.targetTy = 0; cam.targetTz = 3.2;
+              cam.targetYaw = -0.32; cam.targetPitch = 0.78; cam.targetDist = 24.5;
+            }
+          }
+        });
+      });
+
+      document.getElementById('btnAutoRotate').addEventListener('click', () => {
+        state.autoRotate = !state.autoRotate;
+        updateToolbarStates();
+      });
+
+      document.getElementById('btnPlayPause').addEventListener('click', e => {
+        state.playing = !state.playing;
+        e.currentTarget.textContent = state.playing ? 'Tạm dừng xe' : 'Cho xe chạy';
+      });
+
+      document.getElementById('btnToggleTheme').addEventListener('click', (e) => {
+        const isLight = document.documentElement.classList.toggle('light');
+        e.currentTarget.textContent = 'Giao diện: ' + (isLight ? 'Sáng' : 'Tối');
+        updatePalette();
+      });
+
+      canvas.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1) e.preventDefault();
+      }, { passive: false });
+
+      document.getElementById('btnToggleContext').addEventListener('click', e => {
+        state.showContext = !state.showContext;
+        e.currentTarget.textContent = `Bối cảnh: ${state.showContext ? 'Bật' : 'Ẩn'}`;
+      });
+
+      document.getElementById('btnResetAll').addEventListener('click', () => {
+        state.showChannelization = (state.mode !== 'roundaboutOnly');
+        state.typeEnabled = { crossing: true, merging: true, diverging: true };
+        state.branchFilter = 'all';
+        state.moveFilter = 'all';
+        document.getElementById('selBranchFilter').value = 'all';
+        document.getElementById('selMoveFilter').value = 'all';
+        state.selectedConflict = null;
+        state.hoveredConflict = null;
+        state.spotlight = null;
+        state.autoRotate = false;
+        cam.targetYaw = 0.08; cam.targetPitch = 0.92; cam.targetDist = 43.0;
+        cam.targetTx = -1.5; cam.targetTy = 0; cam.targetTz = -0.5;
+        updateToolbarStates();
+        updateSpotChipStyles();
+        updateStatsAndUI();
+        renderInspector();
+      });
+
+      document.getElementById('btnClearSelection').addEventListener('click', () => {
+        state.selectedConflict = null;
+        state.spotlight = null;
+        updateSpotChipStyles();
+        renderInspector();
+      });
+
+      document.getElementById('btnAutoPhase').addEventListener('click', () => {
+        state.autoPhase = !state.autoPhase;
+        updateStatsAndUI();
+      });
+
+      document.getElementById('btnNextPhase').addEventListener('click', () => {
+        state.phaseIndex = (state.phaseIndex + 1) % SIGNAL3_PHASES.length;
+        state.phaseTimer = 0;
+        updateStatsAndUI();
+        renderInspector();
+      });
+
+      document.querySelectorAll('.spot-btn').forEach(b => {
+        b.addEventListener('click', () => {
+          const sp = b.dataset.spot;
+          if (state.mode === 'roundabout' || state.mode === 'roundaboutOnly') setMode('chan2way');
+          if (sp === 'DA_island') state.showChannelization = true;
+          if (state.spotlight === sp) {
+            state.spotlight = null;
+            state.selectedConflict = null;
+          } else {
+            state.spotlight = sp;
+            state.selectedConflict = null;
+          }
+          updateSpotChipStyles();
+          updateStatsAndUI();
+          renderInspector();
+        });
+      });
+
+      // ==================== MAIN ANIMATION LOOP ====================
+      let lastTime = performance.now();
+
+      function frame(now) {
+        const dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+        const timeSec = now / 1000;
+
+        if (state.mode === 'signal3' && state.autoPhase && state.playing) {
+          state.phaseTimer += dt;
+          if (state.phaseTimer >= state.phaseDuration) {
+            state.phaseTimer = 0;
+            state.phaseIndex = (state.phaseIndex + 1) % SIGNAL3_PHASES.length;
+            updateStatsAndUI();
+            renderInspector();
+          }
+        }
+
+        updateCameraBasis(dt);
+        updateVehicles(dt);
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        const renderQueue = [];
+        screenHitTargets = [];
+
+        drawSiteAndRoads(renderQueue);
+        drawTrafficStreams(timeSec);
+
+        const pool = getCurrentConflictPool();
+        const activeTarget = state.hoveredConflict || state.selectedConflict;
+
+        for (const c of pool) {
+          if (!state.typeEnabled[c.type]) continue;
+          if (!isConflictMatchesFilter(c)) continue;
+          const inPhase = isConflictActiveInPhase(c);
+          const isFocused = (activeTarget && activeTarget.id === c.id) || isConflictInSpotlight(c);
+          pushConflictCrystal(renderQueue, c, inPhase, isFocused, timeSec, screenHitTargets);
+        }
+
+        pushVehiclesToQueue(renderQueue, timeSec);
+        pushSignalPoles(renderQueue);
+
+        renderQueue.sort((a, b) => b.depth - a.depth);
+        for (const item of renderQueue) item.draw();
+
+        drawBranchLabelsAndHUD(activeTarget);
+
+        ctx.restore();
+        requestAnimationFrame(frame);
+      }
+
+      updateToolbarStates();
+      updateStatsAndUI();
+      renderInspector();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
